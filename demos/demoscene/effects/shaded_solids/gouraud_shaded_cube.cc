@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
-#include "../../raster/retro_poly.hh"
+#include "../../raster/polygon_fills.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -43,7 +43,7 @@ private:
 
     static constexpr int depth = 400;
 
-    u3d_angles m_angles{};
+    byte_angles m_angles{};
 };
 
 gouraud_shaded_cube::gouraud_shaded_cube()
@@ -55,22 +55,22 @@ gouraud_shaded_cube::gouraud_shaded_cube()
 
 void gouraud_shaded_cube::frame() {
     const neutrino::point centre = screen().centre();
-    std::array <u3d_tmap_corner, 8> corners{};
-    for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
-        const mesh_point& p = bas_tmap_cube_points[i];
-        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, m_angles);
-        corners[i] = u3d_tmap_project(r, depth, centre);
+    std::array <shaded_corner, 8> corners{};
+    for (std::size_t i = 0; i < triangulated_cube_20_points.size(); ++i) {
+        const mesh_point& p = triangulated_cube_20_points[i];
+        const euler::vec3d r = rotate_in_reals({double(p.x()), double(p.y()), double(p.z())}, m_angles);
+        corners[i] = project_shaded_corner(r, depth, centre);
     }
-    for (const auto& [p0, p1, p2] : bas_tmap_cube_faces) {
-        if (u3d_faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
+    for (const auto& [p0, p1, p2] : triangulated_cube_20_faces) {
+        if (faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
             const auto corner = [&corners](std::size_t p) {
-                const u3d_tmap_corner& k = corners[p];
-                return retro_poly::polygon_point{
+                const shaded_corner& k = corners[p];
+                return polygon_fills::polygon_point{
                     .screen = {static_cast <float>(k.screen.x), static_cast <float>(k.screen.y)},
-                    .c = static_cast <float>(k.shade)};
+                    .color = static_cast <float>(k.shade)};
             };
-            const std::array <retro_poly::polygon_point, 3> triangle{corner(p0), corner(p1), corner(p2)};
-            retro_poly::draw_gouraud_polygon(screen().pixels(), triangle);
+            const std::array <polygon_fills::polygon_point, 3> triangle{corner(p0), corner(p1), corner(p2)};
+            polygon_fills::draw_gouraud_polygon(screen().pixels(), triangle);
         }
     }
     m_angles.advance(1, 2, -3);

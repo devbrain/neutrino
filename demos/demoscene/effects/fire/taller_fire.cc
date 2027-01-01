@@ -1,7 +1,7 @@
 #include "fires.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -34,8 +34,8 @@ namespace {
  * pixels, is not ported.
  */
 class taller_fire final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     taller_fire();
@@ -69,9 +69,9 @@ private:
 };
 
 taller_fire::taller_fire()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     for (std::uint8_t& r : m_rand_lookup) {
-        r = static_cast <std::uint8_t>(oldskewlish_int_random(m_random, 0, 15));
+        r = static_cast <std::uint8_t>(random_between(m_random, 0, 15));
     }
     struct gradient {
         int from_index;
@@ -85,7 +85,7 @@ taller_fire::taller_fire()
                                                   {96, 0xFF8C00, 128, 0xFFFFA0},
                                                   {128, 0xFFFFA0, 255, 0xFFFFA0}}};
     for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
-        screen().set_palette(from_index, oldskewlish_color::linear_gradient(from_index, from_rgb, to_index, to_rgb));
+        screen().set_palette(from_index, linear_gradient(from_index, from_rgb, to_index, to_rgb));
     }
 }
 

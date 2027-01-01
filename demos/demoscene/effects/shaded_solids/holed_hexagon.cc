@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -50,7 +50,7 @@ private:
 
     std::array <std::uint8_t, screen_pixel_count> m_page{};
     quad_filler m_polygon = quad_filler::unclipped();
-    u3d_angles m_angles{0, 0, 40};
+    byte_angles m_angles{0, 0, 40};
 };
 
 holed_hexagon::holed_hexagon()
@@ -71,20 +71,20 @@ holed_hexagon::holed_hexagon()
 
 void holed_hexagon::frame() {
     std::ranges::copy(m_page, screen().pixels().begin());
-    const u3d_tables& tables = wrapped_cos_tables();
+    const trig_tables& tables = wrapped_cosine_tables();
     std::array <int, 12> xp{};
     std::array <int, 12> yp{};
     std::array <int, 12> z{};
     const neutrino::point centre = screen().centre();
-    for (std::size_t n = 0; n < bas_hexagon_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_hexagon_points[n], m_angles, tables);
+    for (std::size_t n = 0; n < hexagon_ring_points.size(); ++n) {
+        const euler::vec3i r = rotate_by_tables(hexagon_ring_points[n], m_angles, tables);
         z[n] = r.z() + tables.cosine[m_angles.x] / 3;
-        const neutrino::point s = u3d_project({r.x(), r.y(), z[n]}, dist);
+        const neutrino::point s = perspective_project({r.x(), r.y(), z[n]}, dist);
         xp[n] = centre.x + tables.sine[m_angles.x] / 2 - s.x;
         yp[n] = centre.y - s.y;
     }
-    for (const face_depth& f : sort_faces(bas_hexagon_faces, z)) {
-        const auto& p = bas_hexagon_faces[f.face];
+    for (const face_depth& f : sort_faces(hexagon_ring_faces, z)) {
+        const auto& p = hexagon_ring_faces[f.face];
         m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, static_cast <std::uint8_t>(f.depth + 75));
     }

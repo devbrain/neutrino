@@ -1,6 +1,6 @@
 #include "environment_maps.hh"
-#include "vollmer_program.hh"
-#include "../../geometry/vollmer_object.hh"
+#include "mapped_object_program.hh"
+#include "../../geometry/fixed_point_object.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 #include "../../screen/display.hh"
 
@@ -37,7 +37,7 @@ constexpr std::int32_t eye = 2 * 65535;     // XOffs3D: each view shifted 2 left
  * nothing. W changes its Wobble answer, starting it again with it as that answer would; the speed
  * it wrote at its end is left out.
  */
-class anaglyph_objects final : public vollmer_program {
+class anaglyph_objects final : public mapped_object_program {
 public:
     anaglyph_objects();
 
@@ -80,7 +80,7 @@ anaglyph_objects::anaglyph_objects() {
 }
 
 void anaglyph_objects::keys(const neutrino::input_snapshot& in) {
-    vollmer_program::keys(in);
+    mapped_object_program::keys(in);
     if (in.pressed(neutrino::key::w)) {
         m_wobble = !m_wobble;
         restart();
@@ -88,15 +88,15 @@ void anaglyph_objects::keys(const neutrino::input_snapshot& in) {
 }
 
 void anaglyph_objects::pass(std::span <std::uint8_t> page, int angle, std::uint32_t number) {
-    rotate_vollmer_object(object(), turn(angle));
+    rotate_fixed_point_object(object(), turn(angle));
     if (m_wobble) {
-        wobble_vollmer_object(object(), number);
+        wobble_fixed_point_object(object(), number);
     }
-    project_vollmer_object(object(), {.x_3d = -eye});
-    draw(page, {.color_add = 0, .columns = vollmer_columns::even});
+    project_fixed_point_object(object(), {.x_3d = -eye});
+    draw(page, {.color_add = 0, .columns = span_columns::even});
     clear_depth();
-    project_vollmer_object(object(), {.x_3d = eye});
-    draw(page, {.color_add = 63, .columns = vollmer_columns::odd});
+    project_fixed_point_object(object(), {.x_3d = eye});
+    draw(page, {.color_add = 63, .columns = span_columns::odd});
 }
 
 } // namespace

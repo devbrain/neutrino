@@ -1,7 +1,7 @@
 #include "stretchers.hh"
-#include "../../pictures/bas_pictures.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
 #include "../../pictures/picture.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../screen/display.hh"
 #include "../../screen/offset_list.hh"
 
@@ -30,7 +30,7 @@ namespace {
  * showing GFXFX2.PCX, the picture it was shipped with, which it loaded from its command line. A
  * key ends the roll or the wait it comes in, and one that ends a roll ends the wait after it too.
  */
-class hardware_stretch final : public bas_program {
+class hardware_stretch final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "offset(s) = 320 for scanlines s ≤ i, 0 after: row r shows memory row min(r, ⌊i/2⌋)";
@@ -59,9 +59,9 @@ void hardware_stretch::stretch(int rows) noexcept {
 }
 
 retrace_task hardware_stretch::run() {
-    const picture& pcx = gfxfx2_picture();
+    const picture& pcx = gfx_fx2_tiles();
     set_mode_13h();
-    set_palette(dac_palette(pcx.palette));
+    set_palette(to_dac_colors(pcx.palette));
     stretch(0);
     draw_image(0, 0, pcx);
     int i = 0;

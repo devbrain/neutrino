@@ -1,6 +1,6 @@
 #include "stretchers.hh"
-#include "../../pictures/bas_logo.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/explorer_logo_small.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +25,7 @@ namespace {
  * Port notes: EFFECT4 by Bas van Gaalen ("Bitmap effect, no4, Stretcher!"). It draws the logo's
  * columns from 1, as it reads them, and copies the rows four bytes at a time.
  */
-class effect4_stretcher final : public bas_program {
+class effect4_stretcher final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "for j = 199 down to 150: rows j..199 ← row j, a retrace after each 50 ms";
@@ -44,10 +44,10 @@ private:
 retrace_task effect4_stretcher::run() {
     set_mode_13h();
     // InstallColors
-    set_palette(bas_logo::palette());
+    set_palette(explorer_logo_small::palette());
     // PutPicture
     const std::span <std::uint8_t> pixels = screen().pixels();
-    bas_logo::put(pixels, left, 150);
+    explorer_logo_small::put(pixels, left, 150);
     for (int from_y = screen_height - 1; from_y >= 150; --from_y) {
         co_await delay(50);
         co_await wait_retrace();

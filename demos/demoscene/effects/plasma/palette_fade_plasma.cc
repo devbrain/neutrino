@@ -1,8 +1,8 @@
 #include "plasmas.hh"
+#include "../../geometry/fixed16.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../runtime/oldskewlish_timeline.hh"
-#include "../../runtime/x86_conversion.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../runtime/millisecond_timeline.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/core/types.hh>
@@ -38,8 +38,8 @@ namespace {
  * the program's Space did: Space is the card's here.
  */
 class palette_fade_plasma final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     palette_fade_plasma();
@@ -48,8 +48,6 @@ public:
     [[nodiscard]] std::string_view description() const noexcept override;
 
 private:
-    using palette = oldskewlish_color::palette;
-
     static constexpr int sine_period_bits = 9;
     static constexpr int sine_period = 1 << sine_period_bits;
     static constexpr int sine_pi = sine_period / 2;
@@ -71,7 +69,7 @@ private:
     [[nodiscard]] int lerp_sine(std::uint32_t angle) const noexcept;
     // FloatToFP16 of the time over 100, past an int's range after 55 minutes as x86 converts it
     [[nodiscard]] std::uint32_t fixed_point_time() const noexcept {
-        return static_cast <std::uint32_t>(float_to_fp16(m_elapsed_time / 100).bits());
+        return static_cast <std::uint32_t>(to_fixed16(m_elapsed_time / 100).bits());
     }
     void draw_fixed_point_lerp_plasma();
     void draw_fixed_point_plasma();
@@ -80,21 +78,21 @@ private:
     void draw_fixed_point(int t1, int t2, int t3, int t4);
 
     std::array <int, sine_period + 1> m_sine{};
-    palette m_p1{};
-    palette m_p2{};
-    palette m_p3{};
-    palette m_p4{};
-    oldskewlish_timeline m_timeline;
+    palette_colors m_p1{};
+    palette_colors m_p2{};
+    palette_colors m_p3{};
+    palette_colors m_p4{};
+    millisecond_timeline m_timeline;
     float m_elapsed_time = 0;
     int m_version = 0;
 };
 
 palette_fade_plasma::palette_fade_plasma()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     const auto make = [](const auto& gradients) {
-        palette colors{};
+        palette_colors colors{};
         for (const auto& [from_index, from_rgb, to_index, to_rgb] : gradients) {
-            const auto part = oldskewlish_color::linear_gradient(from_index, from_rgb, to_index, to_rgb);
+            const auto part = linear_gradient(from_index, from_rgb, to_index, to_rgb);
             std::ranges::copy(part, colors.begin() + from_index);
         }
         return colors;
@@ -105,7 +103,7 @@ palette_fade_plasma::palette_fade_plasma()
         int to_index;
         std::uint32_t to_rgb;
     };
-    const auto p2 = oldskewlish_color::trigonometric_gradient(
+    const auto p2 = cosine_gradient(
         0, 255, {{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {1.0f, 1.0f, 0.5f}, {0.8f, 0.9f, 0.3f}}});
     std::ranges::copy(p2, m_p2.begin());
     m_p3 = make(std::array <gradient, 3>{{
@@ -142,10 +140,10 @@ void palette_fade_plasma::keys(const neutrino::input_snapshot& in) {
 
 void palette_fade_plasma::animate_timeline(std::uint32_t system_time) {
     m_timeline.update(system_time);
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000, 500, m_p1, m_p2);
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000 + 2500 * 1, 500, m_p2, m_p3);
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000 + 2500 * 2, 500, m_p3, m_p4);
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000 + 2500 * 3, 500, m_p4, m_p1);
+    fade_palettes_over_time(screen(), m_timeline, 3000, 500, m_p1, m_p2);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 1, 500, m_p2, m_p3);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 2, 500, m_p3, m_p4);
+    fade_palettes_over_time(screen(), m_timeline, 3000 + 2500 * 3, 500, m_p4, m_p1);
     m_timeline.jump(3000, 3000 + 2500 * 4);
 }
 
@@ -159,7 +157,7 @@ int palette_fade_plasma::lerp_sine(std::uint32_t angle) const noexcept {
 }
 
 void palette_fade_plasma::frame() {
-    const std::uint32_t elapsed_time = oldskewlish_milliseconds(time());
+    const std::uint32_t elapsed_time = milliseconds_since_start(time());
     animate_timeline(elapsed_time);
     m_elapsed_time = static_cast <float>(elapsed_time) * 0.001f;
     switch (m_version) {

@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -82,12 +82,12 @@ struct object_mesh {
 constexpr std::size_t most_points = 41;
 
 constexpr std::array <object_mesh, 9> objects{{
-    {bas_hexagon, 0, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
-    {bas_cube, 3, "3D_13H, cube: a cube, its three nearest faces filled."},
-    {bas_l4a, 0, "3D_13H, l4a: the letters L4A, flat polygons."},
+    {hexagon_ring, 0, "3D_13H, deca: a hexagonal solid open on two sides, its faces filled far to near."},
+    {cube_60, 3, "3D_13H, cube: a cube, its three nearest faces filled."},
+    {letters_l4a, 0, "3D_13H, l4a: the letters L4A, flat polygons."},
     {{loes_points, loes_planes}, 0, "3D_13H, loes: the letters LOES, each at its own depth."},
-    {{bar_points, bas_cube_faces}, 2, "3D_13H, bar: a bar, its four nearest faces filled."},
-    {{tri_points, bas_cube_faces}, 1, "3D_13H, tri: a truncated pyramid, its five nearest faces filled."},
+    {{bar_points, cube_faces}, 2, "3D_13H, bar: a bar, its four nearest faces filled."},
+    {{tri_points, cube_faces}, 1, "3D_13H, tri: a truncated pyramid, its five nearest faces filled."},
     {{bas_points, bas_planes}, 0, "3D_13H, bas: the letters BAS, flat polygons."},
     {{check_points, check_planes}, 0, "3D_13H, check: a chequerboard of thirteen squares."},
     {{sven_points, sven_planes}, 0, "3D_13H, sven: the letters SVEN, flat polygons."}}};
@@ -125,8 +125,8 @@ private:
     void frame() override;
 
     std::size_t m_object = 0;
-    quad_filler m_polygon = quad_filler::u_vga();
-    u3d_angles m_angles{0, 128, 0};
+    quad_filler m_polygon = quad_filler::inset_by_one();
+    byte_angles m_angles{0, 128, 0};
 };
 
 polygoned_objects::polygoned_objects()
@@ -147,10 +147,10 @@ void polygoned_objects::frame() {
     std::array <int, most_points> xp{};
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
-    const u3d_tables& tables = u3d_unit_tables();
+    const trig_tables& tables = negated_trig_tables();
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(object.mesh.points[n], m_angles, tables);
-        const neutrino::point s = u3d_project(r);
+        const euler::vec3i r = rotate_by_tables(object.mesh.points[n], m_angles, tables);
+        const neutrino::point s = perspective_project(r);
         xp[n] = s.x;
         yp[n] = s.y;
         z[n] = r.z();

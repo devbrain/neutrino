@@ -36,8 +36,8 @@ namespace {
  * its truncated count.
  */
 class index_wormhole final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     index_wormhole();
@@ -62,7 +62,7 @@ private:
 };
 
 index_wormhole::index_wormhole()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     for (int y = 0; y < tile; ++y) {
         for (int x = 0; x < tile; ++x) {
             const int edge = std::min({x, y, tile - 1 - x, tile - 1 - y});
@@ -97,7 +97,7 @@ index_wormhole::index_wormhole()
 }
 
 void index_wormhole::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame_counter += deltatime * 100;
     // WORM_XDIR is -1 and WORM_YDIR 1
     const unsigned xframe = x86_unsigned(m_frame_counter * -1);

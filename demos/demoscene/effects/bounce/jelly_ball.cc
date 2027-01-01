@@ -39,8 +39,8 @@ namespace {
  * and sqrt in doubles.
  */
 class jelly_ball final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     jelly_ball();
@@ -82,7 +82,7 @@ private:
 };
 
 jelly_ball::jelly_ball()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     // the sample sets a grey ramp first, which none of its pixels shows
     screen().set_palette_color(0, neutrino::color(0x20, 0x6d, 0x7b));
     screen().set_palette_color(1, neutrino::color(0x01, 0x5a, 0x6b));
@@ -95,7 +95,7 @@ void jelly_ball::frame() {
     const auto pixels = screen().pixels();
     std::fill_n(pixels.begin(), width * (height >> 1), std::uint8_t{0});
     std::fill(pixels.begin() + width * (height >> 1), pixels.end(), std::uint8_t{1});
-    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const std::uint32_t milliseconds = milliseconds_since_start(time());
     update_ball(static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.05));
     draw_ellipse(static_cast <int>(m_pos.x + 10), static_cast <int>(m_pos.y - 3), static_cast <int>(m_radius.x()),
                  static_cast <int>(m_radius.y()), 4);
@@ -131,7 +131,7 @@ void jelly_ball::update_ball(float elapsed_time) {
         m_pos.y = (height - 1) - m_radius.y();
         if (m_elapsed_time >= m_duration_time) {
             // the stretch up: a speed that keeps the bounces going for ever
-            m_velocity.y() = -oldskewlish_float_random(m_random, 4.5f, 6.2f);
+            m_velocity.y() = -random_between(m_random, 4.5f, 6.2f);
             m_elapsed_time = 0;
             m_duration_time = 150;
             m_state = state::bounce_up_and_down;

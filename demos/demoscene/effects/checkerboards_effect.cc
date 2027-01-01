@@ -1,5 +1,6 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
+#include "../geometry/fixed16.hh"
 #include "../runtime/x86_conversion.hh"
 #include "../screen/screen_effect.hh"
 
@@ -40,8 +41,8 @@ constexpr int texture_size = 256;           // the rotozoom's texture, square
  * sample.
  */
 class checkerboards_effect final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     checkerboards_effect();
@@ -74,7 +75,7 @@ bool texture_lit(int x, int y) {
 }
 
 checkerboards_effect::checkerboards_effect()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
     screen().set_palette_color(1, neutrino::color(0xff, 0xb2, 0xa7));
     screen().set_palette_color(2, neutrino::color(0xe6, 0x73, 0x9f));
@@ -89,7 +90,7 @@ void checkerboards_effect::keys(const neutrino::input_snapshot& in) {
 }
 
 void checkerboards_effect::frame() {
-    const float elapsed_time = static_cast <float>(oldskewlish_milliseconds(time())) * 0.001f;
+    const float elapsed_time = static_cast <float>(milliseconds_since_start(time())) * 0.001f;
     if (m_mode == mode::rotozoom) {
         draw_rotozoom(elapsed_time);
     } else {

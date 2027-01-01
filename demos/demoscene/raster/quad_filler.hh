@@ -52,7 +52,7 @@ public:
     /// and row 0 cannot, each row filled from one pixel left of its smaller end; a row with an
     /// end no edge sets is not filled, where the unit fills to what its stack held. 3D_FCUBE's
     /// and 3D_13H's frames are the same either way.
-    [[nodiscard]] static quad_filler u_vga() noexcept {
+    [[nodiscard]] static quad_filler inset_by_one() noexcept {
         return quad_filler{{.left = 1, .top = 1, .from_left_of_end = true, .skip_zero_end = true,
                             .keep_ends = false}};
     }

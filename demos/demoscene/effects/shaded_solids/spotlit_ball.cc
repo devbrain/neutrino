@@ -1,5 +1,5 @@
 #include "solids.hh"
-#include "../../geometry/fixed_math.hh"
+#include "../../geometry/fixed16.hh"
 #include "../../geometry/xsharp_object.hh"
 #include "../../raster/xsharp_polygons.hh"
 #include "../../runtime/x86_conversion.hh"
@@ -25,7 +25,7 @@ namespace demoscene {
 
 namespace {
 
-constexpr int page_pixels = xsharp_page.width * xsharp_page.height;     // a page's, the second's first
+constexpr int page_pixels = xsharp::page_size.width * xsharp::page_size.height;     // a page's, the second's first
 
 // The ball GENBALL made for the program, and its face drawn in yellow, unshaded
 constexpr int radius = 25;
@@ -68,7 +68,7 @@ constexpr std::array <std::uint8_t, 54> pattern_bits{{
 // A face mapped with a texture, and the texture's corners for its corners
 struct textured_face {
     int face;
-    xsharp_texture texture;
+    xsharp::texture texture;
     std::array <neutrino::point, 4> corners;
 };
 
@@ -78,21 +78,24 @@ const std::array <textured_face, 3> textured_faces{{
     {47, {bear_bits, 20}, {{{0, 0}, {19, 0}, {19, 19}, {0, 19}}}},
 }};
 
-constexpr xsharp_color white{255, 255, 255};
-constexpr xsharp_color yellow{255, 255, 0};
+constexpr xsharp::color white{255, 255, 255};
+constexpr xsharp::color yellow{255, 255, 0};
 
-constexpr xsharp_intensity ambient_light{xsharp_fixed(0.0), xsharp_fixed(0.10), xsharp_fixed(0.0)};
+constexpr xsharp::intensity ambient_light{xsharp::to_fixed(0.0), xsharp::to_fixed(0.10), xsharp::to_fixed(0.0)};
 
 // A spotlight: the way its rays run, not yet made length 1, and how strong it is
 struct spotlight {
     fixed_vector rays;
-    xsharp_intensity strength;
+    xsharp::intensity strength;
 };
 
 constexpr std::array <spotlight, 3> spotlights{{
-    {{xsharp_fixed(-1), xsharp_fixed(-1), xsharp_fixed(-1)}, {xsharp_fixed(0), xsharp_fixed(0.75), xsharp_fixed(0)}},
-    {{xsharp_fixed(1), xsharp_fixed(1), xsharp_fixed(-1)}, {xsharp_fixed(0.0), xsharp_fixed(0.4), xsharp_fixed(0.0)}},
-    {{xsharp_fixed(1), xsharp_fixed(0), xsharp_fixed(0)}, {xsharp_fixed(0.0), xsharp_fixed(0.0), xsharp_fixed(0.6)}},
+    {{xsharp::to_fixed(-1), xsharp::to_fixed(-1), xsharp::to_fixed(-1)},
+     {xsharp::to_fixed(0), xsharp::to_fixed(0.75), xsharp::to_fixed(0)}},
+    {{xsharp::to_fixed(1), xsharp::to_fixed(1), xsharp::to_fixed(-1)},
+     {xsharp::to_fixed(0.0), xsharp::to_fixed(0.4), xsharp::to_fixed(0.0)}},
+    {{xsharp::to_fixed(1), xsharp::to_fixed(0), xsharp::to_fixed(0)},
+     {xsharp::to_fixed(0.0), xsharp::to_fixed(0.0), xsharp::to_fixed(0.6)}},
 }};
 
 // The ball's moves the keys ask for, BallEvent's flags
@@ -111,9 +114,10 @@ constexpr unsigned ambient_toggle = 0x08;
 
 // INITBALL.C's faces: all white, lit by the ambient light and the spots, but for face 46, yellow
 // and unshaded, and the faces mapped with a texture
-std::vector <xsharp_face_paint> ball_paints(std::size_t faces) {
-    std::vector <xsharp_face_paint> paints(faces, xsharp_face_paint{.ambient = true, .diffuse = true, .color = white});
-    paints.at(static_cast <std::size_t>(flat_face)) = {.color_index = xsharp_color_index(yellow), .color = yellow};
+std::vector <xsharp::face_paint> ball_paints(std::size_t faces) {
+    std::vector <xsharp::face_paint> paints(faces,
+                                            xsharp::face_paint{.ambient = true, .diffuse = true, .color = white});
+    paints.at(static_cast <std::size_t>(flat_face)) = {.color_index = xsharp::color_index(yellow), .color = yellow};
     for (const textured_face& t : textured_faces) {
         paints.at(static_cast <std::size_t>(t.face)) = {.textured = true, .texture = t.texture,
                                                         .texture_corners = t.corners};
@@ -165,14 +169,14 @@ private:
     void read_keys();
     void move();
 
-    xsharp_object m_ball;
-    std::vector <xsharp_face_paint> m_paints;
-    xsharp_lights m_lights;
+    xsharp::object m_ball;
+    std::vector <xsharp::face_paint> m_paints;
+    xsharp::lights m_lights;
     std::array <int, 3> m_spin{0, 10, 0};           // tenths of a degree a pass about x, y and z
     unsigned m_events = 0;                          // BallEvent
     unsigned m_pending_events = 0;                  // the keys' since the last pass was read
     unsigned m_pending_toggles = 0;
-    std::array <xsharp_rect, 2> m_erase{};          // each page's drawn rectangle
+    std::array <xsharp::rect, 2> m_erase{};         // each page's drawn rectangle
     int m_shown = 0;                                // the page shown
     bool m_started = false;
     int m_passes = 0;
@@ -180,14 +184,14 @@ private:
 
 spotlit_ball::spotlit_ball()
     : screen_effect(mode_x) {
-    screen().set_palette(0, xsharp_palette());
-    m_ball.mesh = xsharp_ball(radius, bands);
+    screen().set_palette(0, xsharp::palette());
+    m_ball.mesh = xsharp::ball(radius, bands);
     m_ball.to_world[2][3] = -300 * 65536;
     m_paints = ball_paints(m_ball.mesh.faces.size());
     m_lights.ambient_on = true;
     m_lights.ambient = ambient_light;
     for (std::size_t s = 0; s < spotlights.size(); ++s) {
-        m_lights.spots[s].towards = xsharp_spot_direction(spotlights[s].rays, xsharp_identity);
+        m_lights.spots[s].towards = xsharp::spot_direction(spotlights[s].rays, xsharp::identity);
         m_lights.spots[s].strength = spotlights[s].strength;
     }
 }
@@ -236,21 +240,21 @@ void spotlit_ball::move() {
         }
     }
     if (m_spin[0] != 0) {
-        xsharp_rotate_x(m_ball.to_world, m_spin[0]);
+        xsharp::rotate_x(m_ball.to_world, m_spin[0]);
     }
     if (m_spin[1] != 0) {
-        xsharp_rotate_y(m_ball.to_world, m_spin[1]);
+        xsharp::rotate_y(m_ball.to_world, m_spin[1]);
     }
     if (m_spin[2] != 0) {
-        xsharp_rotate_z(m_ball.to_world, m_spin[2]);
+        xsharp::rotate_z(m_ball.to_world, m_spin[2]);
     }
     std::int32_t& x = m_ball.to_world[0][3];
     std::int32_t& y = m_ball.to_world[1][3];
     std::int32_t& z = m_ball.to_world[2][3];
-    constexpr std::int32_t farthest = xsharp_fixed(-15000.0);
-    constexpr std::int32_t widest = xsharp_fixed(15000.0);
-    constexpr std::int32_t across = xsharp_fixed(1.0);
-    constexpr std::int32_t deeper = xsharp_fixed(20.0);
+    constexpr std::int32_t farthest = xsharp::to_fixed(-15000.0);
+    constexpr std::int32_t widest = xsharp::to_fixed(15000.0);
+    constexpr std::int32_t across = xsharp::to_fixed(1.0);
+    constexpr std::int32_t deeper = xsharp::to_fixed(20.0);
     if ((m_events & move_left) != 0 && x > farthest) {
         x = x86_difference(x, across);
     }
@@ -263,7 +267,7 @@ void spotlit_ball::move() {
     if ((m_events & move_down) != 0 && y > farthest) {
         y = x86_difference(y, across);
     }
-    if ((m_events & move_toward) != 0 && z < xsharp_fixed(-100.0)) {
+    if ((m_events & move_toward) != 0 && z < xsharp::to_fixed(-100.0)) {
         z = x86_sum(z, deeper);
     }
     if ((m_events & move_away) != 0 && z > farthest) {
@@ -283,14 +287,14 @@ void spotlit_ball::frame() {
         read_keys();
         move();
     }
-    transform_and_project_xsharp_object(m_ball, xsharp_identity);
+    xsharp::transform_and_project(m_ball, xsharp::identity);
     const int page = m_shown ^ 1;
     const std::span <std::uint8_t> pixels =
         screen().pixels().subspan(static_cast <std::size_t>(page * page_pixels), page_pixels);
-    xsharp_rect& erase = m_erase[static_cast <std::size_t>(page)];
-    fill_xsharp_rectangle(pixels, erase, 0);
+    xsharp::rect& erase = m_erase[static_cast <std::size_t>(page)];
+    xsharp::fill_rectangle(pixels, erase, 0);
     erase = {};
-    draw_xsharp_object(pixels, m_ball, m_paints, m_lights, erase);
+    xsharp::draw_object(pixels, m_ball, m_paints, m_lights, erase);
     m_shown = page;
     screen().set_start_address(page * page_pixels);
     ++m_passes;

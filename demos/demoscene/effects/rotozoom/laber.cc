@@ -23,8 +23,8 @@ constexpr double ratio = 0.6;               // the 'down' vector's length agains
 
 /// The palette: entries 0 to 127 from black to purple, (c div 4, 0, c div 6); 128 to 255 from
 /// black to blue, (c div 6, c div 20, c div 4).
-std::array <dac_color, 256> make_palette() {
-    std::array <dac_color, 256> pal{};
+dac_palette make_palette() {
+    dac_palette pal{};
     for (int c = 0; c < 128; ++c) {
         pal[static_cast <std::size_t>(c)] = dac_color(c / 4, 0, c / 6);
         pal[static_cast <std::size_t>(c + 128)] = dac_color(c / 6, c / 20, c / 4);

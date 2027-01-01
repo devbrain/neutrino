@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 
-namespace demoscene {
+namespace demoscene::xsharp {
 
 namespace {
 
@@ -16,7 +16,7 @@ constexpr std::array <std::uint8_t, 64> gamma_64_levels{
 
 } // namespace
 
-std::uint8_t xsharp_color_index(const xsharp_color& c) noexcept {
+std::uint8_t color_index(const color& c) noexcept {
     if (c.red == 0) {
         if (c.green == 0) {
             return static_cast <std::uint8_t>(192 + (c.blue >> 2));
@@ -30,15 +30,15 @@ std::uint8_t xsharp_color_index(const xsharp_color& c) noexcept {
     return static_cast <std::uint8_t>(((c.red & 0xc0) >> 2) | ((c.green & 0xc0) >> 4) | ((c.blue & 0xc0) >> 6));
 }
 
-xsharp_color xsharp_lit(const xsharp_color& c, const xsharp_intensity& by) noexcept {
+color lit(const color& c, const intensity& by) noexcept {
     const auto component = [](std::uint8_t value, std::int32_t times) {
         return static_cast <std::uint8_t>(std::min(fixed_multiply_rounded(value, times), 255));
     };
     return {component(c.red, by.red), component(c.green, by.green), component(c.blue, by.blue)};
 }
 
-std::array <dac_color, 256> xsharp_palette() noexcept {
-    std::array <dac_color, 256> palette{};
+dac_palette palette() noexcept {
+    dac_palette palette{};
     for (std::size_t r = 0; r < gamma_4_levels.size(); ++r) {
         for (std::size_t g = 0; g < gamma_4_levels.size(); ++g) {
             for (std::size_t b = 0; b < gamma_4_levels.size(); ++b) {
@@ -55,4 +55,4 @@ std::array <dac_color, 256> xsharp_palette() noexcept {
     return palette;
 }
 
-} // namespace demoscene
+} // namespace demoscene::xsharp

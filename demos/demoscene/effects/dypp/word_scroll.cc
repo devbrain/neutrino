@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../raster/scroll.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
@@ -29,7 +29,7 @@ namespace {
  * the screen's top lines, which hold nothing, so here only the text's lines move. It starts its
  * text again one short of the end, so the last character, a space, never shows.
  */
-class word_scroll final : public bas_program {
+class word_scroll final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "line 184 + i: Color[max(i - 1, 0)] where bit c of font[ch][max(i - 1, 0) div 2], x ← x - 2";

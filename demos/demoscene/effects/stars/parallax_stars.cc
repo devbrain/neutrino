@@ -25,8 +25,8 @@ namespace {
  * Port notes: stars by Johan Gardhage (retro-demoeffects).
  */
 class parallax_stars final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     parallax_stars();
@@ -50,14 +50,14 @@ private:
 };
 
 parallax_stars::parallax_stars()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     for (int i = 0; i < 64; ++i) {
         screen().set_palette_color(i, dac_color(i, i, i));
     }
     for (std::size_t i = 1; i < m_stars.size(); ++i) {
-        m_stars[i].x = retro_below(m_random, width);
-        m_stars[i].y = retro_below(m_random, height);
-        m_stars[i].z = retro_below(m_random, z_max) + z_min;
+        m_stars[i].x = random_scaled(m_random, width);
+        m_stars[i].y = random_scaled(m_random, height);
+        m_stars[i].z = random_scaled(m_random, z_max) + z_min;
     }
 }
 

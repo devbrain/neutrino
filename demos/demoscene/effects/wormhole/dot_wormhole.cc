@@ -1,6 +1,6 @@
 #include "wormholes.hh"
-#include "../../geometry/u3d.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../geometry/byte_angle_3d.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cstddef>
@@ -26,7 +26,7 @@ namespace {
  * Port notes: WORMHOL1 by Bas van Gaalen. Its sums are Pascal words, so an index below 0 wraps
  * round 65536 before its remainder by 255 is taken. Enter ends it, and it starts again.
  */
-class dot_wormhole final : public bas_program {
+class dot_wormhole final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P(r, a) = (160 + c(x + 200 - r)/3 + r·cos a, 100 + s(y + 200 - r)/3 + r·sin a)";
@@ -49,12 +49,12 @@ private:
 
 void dot_wormhole::draw_polar(std::uint16_t x0, std::uint16_t y0, std::uint16_t radius, std::uint16_t angle,
                               std::uint8_t color) {
-    const u3d_tables& tables = u3d_unit_tables();
-    const auto x = static_cast <std::uint16_t>(tables.cosine[angle] * radius / u3d_one + x0 + screen_width / 2);
+    const trig_tables& tables = negated_trig_tables();
+    const auto x = static_cast <std::uint16_t>(tables.cosine[angle] * radius / trig_table_one + x0 + screen_width / 2);
     if (x >= screen_width) {
         return;
     }
-    const auto y = static_cast <std::uint16_t>(tables.sine[angle] * radius / u3d_one + y0 + screen_height / 2);
+    const auto y = static_cast <std::uint16_t>(tables.sine[angle] * radius / trig_table_one + y0 + screen_height / 2);
     if (y >= screen_height) {
         return;
     }
@@ -76,8 +76,8 @@ retrace_task dot_wormhole::run() {
         while (radius < 220) {
             for (std::uint16_t angle = 0; angle < 255; angle = static_cast <std::uint16_t>(angle + angle_step)) {
                 const auto back = static_cast <std::uint16_t>(200 - radius);
-                const int cx = u3d_unit_tables().cosine[static_cast <std::uint16_t>(x + back) % 255] / 3;
-                const int sy = u3d_unit_tables().sine[static_cast <std::uint16_t>(y + back) % 255] / 3;
+                const int cx = negated_trig_tables().cosine[static_cast <std::uint16_t>(x + back) % 255] / 3;
+                const int sy = negated_trig_tables().sine[static_cast <std::uint16_t>(y + back) % 255] / 3;
                 draw_polar(static_cast <std::uint16_t>(cx), static_cast <std::uint16_t>(sy), radius, angle, color);
             }
             radius = static_cast <std::uint16_t>(radius + ring_step);

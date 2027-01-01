@@ -428,7 +428,7 @@ What the programs share lives in libraries, each routine in one place:
 - **Author:** Johan Gardhage & Pierre-Jean Turpeau
 - **Math Principle:** Particles integrated a frame at a time, $\vec v \mathrel{+}= \vec a\,\Delta t$, $\vec p \mathrel{+}= \vec v\,\Delta t$:
   - Explosions (`particles.cpp`): 6000 particles from one point under gravity, $v_y \mathrel{+}= 0.13$; at an edge the speed across it turns back at half, the speed along it keeps a quarter; the screen is then the mean of the 4 pixels about each, less 3, so the trails glow and fade
-  - Fountains (`particle`): each particle has its mass and a life spent at a death rate; a cone of ±22.5° emits $\lceil \Delta t \cdot rate \rceil$ a frame, drawn as a quadratic brush added in, or by the life it has left: a disc of radius $m \cdot \frac{life}{255}$, or a disc added in that brightness
+  - Fountains (`particle`): each particle has its mass and a life spent at a death rate; a cone of ±22.5° emits $\lceil \Delta t \cdot rate \rceil$ a frame, drawn as a radial brush added in, or by the life it has left: a disc of radius $m \cdot \frac{life}{255}$, or a disc added in that brightness
 - **Technique:** A particle is a place and a speed stepped under one acceleration; the glow comes from the drawing, a blur that spreads and dims the trails, or brushes added into the screen.
 - **Programs:** <kbd>Space</kbd> cycles two programs, a source each: Gardhage's `particles.cpp`, explosions of 6000 dots falling and bouncing on a blurred screen; and Turpeau's `particle`, an emitter sending particles up a cone, in a flow or a wind (<kbd>M</kbd>), drawn three ways (<kbd>D</kbd>).
 
@@ -590,8 +590,8 @@ display:
 
 - **The display** (`screen/display.hh`) is the screen the program set up: `mode_13h`,
   `unchained_80x400`, `mode_q`, `vga_640x480` (Bas's and the BGI's VGA modes, 70 or 60 retraces
-  a second), `retro_320x240` (Johan Gardhage's RETRO library) or `oldskewlish_x86` and
-  `oldskewlish_x` (Pierre-Jean Turpeau's frameworks). It gives the screen's size, its scanlines,
+  a second), `window_320x240` (Johan Gardhage's RETRO library) or `mode_13h_framework` and
+  `window_320x200` (Pierre-Jean Turpeau's frameworks). It gives the screen's size, its scanlines,
   the palette it starts with and how its DAC values show. A text-mode program is a
   `text_screen_effect` on its text mode.
 - **`frame()`** is the program's work for one vertical retrace, on `screen()`: palette indices
@@ -600,7 +600,7 @@ display:
   once a frame, before the retraces, with the keys the program read.
 - **`time()`** counts the retraces; each family's clock is made from it (`screen/frame_time.hh`),
   so a program that read a timer reads the time its frames would have read.
-- **Bas's programs that ran from start to end** are a `bas_program` (`runtime/`): the program's
+- **Bas's programs that ran from start to end** are a `pascal_program` (`runtime/`): the program's
   body runs as written, waiting where it waited for the retrace, and calls the routines of his
   units under neutrino's names: `set_mode_13h`, `wait_retrace`, `set_palette`, `cycle_palette`,
   `draw_image`, `draw_sprite`, `random` and the others, with Turbo Pascal's `Real` and random

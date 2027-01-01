@@ -1,7 +1,7 @@
 #include "dypps.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../raster/scroll.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
@@ -33,7 +33,7 @@ namespace {
  * column, a word too, wraps to the column's less one. A dot's stripe is a word too: below 0 it
  * wraps to 65535 and down, whose remainders by 60 go on from 15, not from 59.
  */
-class dot_matrix_scroll final : public bas_program {
+class dot_matrix_scroll final : public pascal_program {
 public:
     dot_matrix_scroll();
 

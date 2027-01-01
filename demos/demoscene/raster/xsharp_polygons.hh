@@ -15,14 +15,14 @@
  * mode X's 320x240, 320 pixels a row, clipped to it. A corner's coordinates are the 16-bit ints
  * the library keeps them in.
  */
-namespace demoscene {
+namespace demoscene::xsharp {
 
 /// The page the fills draw on: 320x240.
-inline constexpr neutrino::dim xsharp_page{320, 240};
+inline constexpr neutrino::dim page_size{320, 240};
 
 /// A rectangle as X-Sharp's Rect: its left and top columns and rows, and those past its right
 /// and bottom. It starts as the library resets an object's erase rectangle: empty.
-struct xsharp_rect {
+struct rect {
     int left = 0x7fff;
     int top = 0x7fff;
     int right = 0;
@@ -30,7 +30,7 @@ struct xsharp_rect {
 };
 
 /// A texture X-Sharp maps onto a face: its bytes, a row of @p width after another.
-struct xsharp_texture {
+struct texture {
     std::span <const std::uint8_t> pixels;
     int width = 0;
 };
@@ -39,7 +39,7 @@ struct xsharp_texture {
 /// before its bottom, in @p color; none where right is not past left or bottom past top. The
 /// rectangle is held to the page, where FillRectangleX held nothing: its callers held it.
 /// @throws std::invalid_argument for a page under 320x240.
-void fill_xsharp_rectangle(std::span <std::uint8_t> page, const xsharp_rect& r, std::uint8_t color);
+void fill_rectangle(std::span <std::uint8_t> page, const rect& r, std::uint8_t color);
 
 /**
  * @brief FillConvexPolygon: the convex polygon with @p corners filled in @p color.
@@ -56,8 +56,8 @@ void fill_xsharp_rectangle(std::span <std::uint8_t> page, const xsharp_rect& r, 
  *
  * @throws std::invalid_argument for a page under 320x240.
  */
-void fill_xsharp_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
-                         std::uint8_t color);
+void fill_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
+                  std::uint8_t color);
 
 /**
  * @brief DrawTexturedPolygon: the convex polygon with @p corners, clockwise on the screen, filled
@@ -77,34 +77,34 @@ void fill_xsharp_polygon(std::span <std::uint8_t> page, std::span <const neutrin
  * @throws std::invalid_argument for a page under 320x240, or fewer texture corners than
  *         corners.
  */
-void draw_xsharp_textured_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
-                                  std::span <const neutrino::point> texture_corners, const xsharp_texture& texture);
+void draw_textured_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
+                           std::span <const neutrino::point> texture_corners, const texture& texture);
 
 /// How a face is drawn, Face's ShadingType and what it draws with: unshaded in its colour index,
 /// mapped with its texture, or in its colour lit by the ambient light, the spotlights or both.
-struct xsharp_face_paint {
+struct face_paint {
     bool ambient = false;                               ///< AMBIENT_SHADING
     bool diffuse = false;                               ///< DIFFUSE_SHADING
     bool textured = false;                              ///< TEXTURE_MAPPED_SHADING, before the others
     std::uint8_t color_index = 0;                       ///< ColorIndex: an unshaded face's colour
-    xsharp_color color{};                               ///< FullColor: a lit face's colour
-    xsharp_texture texture{};                           ///< TexMap: a textured face's
+    xsharp::color color{};                              ///< FullColor: a lit face's colour
+    xsharp::texture texture{};                          ///< TexMap: a textured face's
     std::array <neutrino::point, 4> texture_corners{};  ///< TexVerts: its corners' places in the texture
 };
 
 /**
  * @brief DrawPObject: the faces of @p object turned to the viewer, each as its paint in @p paints
- *        says, as last projected (transform_and_project_xsharp_object()).
+ *        says, as last projected (transform_and_project()).
  *
  * A face is drawn where its corners run clockwise on the screen: the cross product of its edges
  * from its first corner to its second and to its last, each difference in 16 bits, is past 0.
  * Each face drawn widens @p erase to hold its corners, held to the page. A face unshaded is
  * filled in its colour index and a textured one mapped with its texture
- * (draw_xsharp_textured_polygon()); any other is filled in its colour times its light
- * (xsharp_lit()) as xsharp_color_index() gives it. Its light is the ambient light where the face
+ * (draw_textured_polygon()); any other is filled in its colour times its light
+ * (lit()) as color_index() gives it. Its light is the ambient light where the face
  * takes it and @p lights has it on, plus, where the face takes the spotlights, each one on's
  * strength times its cosine with the face's unit normal, where that is past 0: the dot product of
- * xsharp_spotlight's towards and the normal, each product fixed_multiply_rounded().
+ * spotlight's towards and the normal, each product fixed_multiply_rounded().
  *
  * @throws std::invalid_argument for a page under 320x240, fewer paints than faces, or a face
  *         without 3 or 4 corners.
@@ -112,7 +112,7 @@ struct xsharp_face_paint {
  *         projected, which an object never projected has none of. A face that throws does so
  *         once the faces before it are drawn.
  */
-void draw_xsharp_object(std::span <std::uint8_t> page, const xsharp_object& object,
-                        std::span <const xsharp_face_paint> paints, const xsharp_lights& lights, xsharp_rect& erase);
+void draw_object(std::span <std::uint8_t> page, const object& object,
+                 std::span <const face_paint> paints, const lights& lights, rect& erase);
 
-} // namespace demoscene
+} // namespace demoscene::xsharp

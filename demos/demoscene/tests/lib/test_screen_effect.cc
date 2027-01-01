@@ -97,13 +97,13 @@ TEST_SUITE("demoscene::lib::screen_effect") {
         CHECK(vga.frames() == 22);
         step(vga, 0.0f);                        // the rest is not owed later
         CHECK(vga.frames() == 22);
-        for (const demoscene::display* d : {&demoscene::retro_320x240, &demoscene::vga_640x480,
-                                            &demoscene::oldskewlish_x}) {
+        for (const demoscene::display* d : {&demoscene::window_320x240, &demoscene::vga_640x480,
+                                            &demoscene::window_320x200}) {
             probe sixty(*d);                    // 60 a second
             step(sixty, 0.1f);
             CHECK(sixty.frames() == 6);
         }
-        probe x86(demoscene::oldskewlish_x86);
+        probe x86(demoscene::mode_13h_framework);
         step(x86, 0.1f);
         CHECK(x86.frames() == 7);
         text_probe text;
@@ -125,14 +125,14 @@ TEST_SUITE("demoscene::lib::screen_effect") {
 
     TEST_CASE("frame_start::clear gives each frame a cleared screen; keep, the screen as the frame before left it") {
         launcher_run run({});
-        probe cleared(demoscene::retro_320x240, frame_start::clear);
+        probe cleared(demoscene::window_320x240, frame_start::clear);
         cleared.screen().set_palette_color(7, neutrino::color(1, 2, 3));
         step(cleared, 0.1f);
         CHECK(cleared.frames() == 6);
         CHECK(cleared.found_cleared);
         CHECK(cleared.screen().pixels().front() == 7);              // shown as the last frame left it
         CHECK(cleared.screen().get_palette_color(7) == neutrino::color(1, 2, 3));   // the palette stays
-        probe kept(demoscene::retro_320x240);
+        probe kept(demoscene::window_320x240);
         step(kept, 0.1f);
         CHECK(kept.frames() == 6);
         CHECK_FALSE(kept.found_cleared);
@@ -146,7 +146,7 @@ TEST_SUITE("demoscene::lib::screen_effect") {
 
     TEST_CASE("a frame's time is the frames before it and the display's frames a second") {
         launcher_run run({});
-        probe p(demoscene::retro_320x240);
+        probe p(demoscene::window_320x240);
         CHECK(p.time() == frame_time{0, 60});
         step(p, 0.1f);
         REQUIRE(p.times.size() == 6);
@@ -161,18 +161,18 @@ TEST_SUITE("demoscene::lib::screen_effect") {
     }
 
     TEST_CASE("the families' clocks from a frame's time: RETRO's deltatime, oldskewlish's milliseconds and step") {
-        static_assert(demoscene::retro_deltatime({0, 60}) == 0.0);
-        static_assert(demoscene::retro_deltatime({1, 60}) == 1.0 / 60.0);
-        static_assert(demoscene::retro_deltatime({500, 60}) == 1.0 / 60.0);
-        static_assert(demoscene::oldskewlish_milliseconds({0, 70}) == 0);
-        static_assert(demoscene::oldskewlish_milliseconds({1, 70}) == 14);         // 14.28..., truncated
-        static_assert(demoscene::oldskewlish_milliseconds({7, 70}) == 100);
-        static_assert(demoscene::oldskewlish_milliseconds({1, 60}) == 16);
-        static_assert(demoscene::oldskewlish_milliseconds({3600 * 70, 70}) == 3600000);
-        static_assert(demoscene::oldskewlish_time_step({0, 70}) == 0.0f);
-        static_assert(demoscene::oldskewlish_time_step({1, 70}) == 1000.0f / 70.0f);
-        static_assert(demoscene::oldskewlish_time_step({9, 60}) == 1000.0f / 60.0f);
-        CHECK(demoscene::oldskewlish_milliseconds({1, 70}) == 14);
+        static_assert(demoscene::seconds_since_last_frame({0, 60}) == 0.0);
+        static_assert(demoscene::seconds_since_last_frame({1, 60}) == 1.0 / 60.0);
+        static_assert(demoscene::seconds_since_last_frame({500, 60}) == 1.0 / 60.0);
+        static_assert(demoscene::milliseconds_since_start({0, 70}) == 0);
+        static_assert(demoscene::milliseconds_since_start({1, 70}) == 14);         // 14.28..., truncated
+        static_assert(demoscene::milliseconds_since_start({7, 70}) == 100);
+        static_assert(demoscene::milliseconds_since_start({1, 60}) == 16);
+        static_assert(demoscene::milliseconds_since_start({3600 * 70, 70}) == 3600000);
+        static_assert(demoscene::milliseconds_since_last_frame({0, 70}) == 0.0f);
+        static_assert(demoscene::milliseconds_since_last_frame({1, 70}) == 1000.0f / 70.0f);
+        static_assert(demoscene::milliseconds_since_last_frame({9, 60}) == 1000.0f / 60.0f);
+        CHECK(demoscene::milliseconds_since_start({1, 70}) == 14);
     }
 
     TEST_CASE("new_screen makes the screen again as its display starts it") {

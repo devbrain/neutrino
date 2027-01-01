@@ -1,13 +1,12 @@
 //
 // The x86 results the ports give where C leaves them undefined: conversions past a type's
-// range, wrapping arithmetic, RETRO's clamps and the 16.16 fixed-point numbers.
+// range, wrapping arithmetic and RETRO's clamps.
 //
 #include <doctest/doctest.h>
 
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <stdexcept>
 
 #include <runtime/x86_conversion.hh>
 
@@ -68,58 +67,5 @@ TEST_SUITE("demoscene::lib::x86_conversion") {
         CHECK(demoscene::x86_clamp(5.0, 10, 9) == 10);
         CHECK(demoscene::x86_clamp(9.5, 10, 9) == 10);
         CHECK(demoscene::x86_clamp(12.0, 10, 9) == 9);
-    }
-
-    TEST_CASE("fixed16: 16.16 in 32 bits, its whole part rounded down or truncated, its arithmetic wrapping") {
-        using demoscene::fixed16;
-        CHECK(fixed16::of(3).bits() == 3 * 65536);
-        CHECK(fixed16::of(-2).bits() == -2 * 65536);
-        CHECK(fixed16::of(0x12345).bits() == 0x23450000);   // the bits past the 16th dropped
-        CHECK(fixed16::from_bits(-1).bits() == -1);
-        CHECK(fixed16{} == fixed16::of(0));
-
-        const fixed16 minus_a_half = fixed16::from_bits(-32768);
-        CHECK(minus_a_half.floor() == -1);
-        CHECK(minus_a_half.truncated() == 0);
-        const fixed16 two_and_a_half = fixed16::from_bits(2 * 65536 + 32768);
-        CHECK(two_and_a_half.floor() == 2);
-        CHECK(two_and_a_half.truncated() == 2);
-        CHECK(fixed16::from_bits(-3 * 65536 - 1).floor() == -4);
-        CHECK(fixed16::from_bits(-3 * 65536 - 1).truncated() == -3);
-
-        CHECK((fixed16::of(2) + two_and_a_half).bits() == 4 * 65536 + 32768);
-        CHECK((fixed16::of(2) - two_and_a_half).bits() == -32768);
-        CHECK((two_and_a_half * 4).bits() == 10 * 65536);
-        CHECK((fixed16::of(-7) / 2).bits() == -7 * 32768);
-        CHECK((fixed16::from_bits(-7) / 2).bits() == -3);   // truncated towards 0
-        CHECK((fixed16::from_bits(7) / -2).bits() == -3);
-
-        // past 32 bits each wraps, as x86's ints do
-        const fixed16 top = fixed16::from_bits(std::numeric_limits <std::int32_t>::max());
-        CHECK((top + fixed16::from_bits(1)).bits() == std::numeric_limits <std::int32_t>::min());
-        CHECK((fixed16::from_bits(std::numeric_limits <std::int32_t>::min()) - fixed16::from_bits(1)).bits() ==
-              std::numeric_limits <std::int32_t>::max());
-        CHECK((fixed16::of(32767) * 2).bits() == -131072);
-        fixed16 sum = top;
-        sum += fixed16::from_bits(2);
-        CHECK(sum.bits() == std::numeric_limits <std::int32_t>::min() + 1);
-        CHECK(sum.floor() == -32768);
-
-        CHECK_THROWS_AS(static_cast <void>(fixed16::of(1) / 0), std::domain_error);
-        CHECK_THROWS_AS(static_cast <void>(fixed16::from_bits(std::numeric_limits <std::int32_t>::min()) / -1),
-                        std::domain_error);
-        CHECK((fixed16::from_bits(std::numeric_limits <std::int32_t>::min() + 1) / -1).bits() ==
-              std::numeric_limits <std::int32_t>::max());
-    }
-
-    TEST_CASE("float_to_fp16 scales by 65536 in float and truncates as x86 truncates") {
-        CHECK(demoscene::float_to_fp16(1.5f).bits() == 98304);
-        CHECK(demoscene::float_to_fp16(-1.5f).bits() == -98304);
-        CHECK(demoscene::float_to_fp16(0.00001f).bits() == 0);
-        CHECK(demoscene::float_to_fp16(-0.00002f).bits() == -1);
-        // 0.1 in float is a little more than 0.1, its 16.16 6553.6000976...
-        CHECK(demoscene::float_to_fp16(0.1f).bits() == 6553);
-        CHECK(demoscene::float_to_fp16(40000.0f).bits() == std::numeric_limits <std::int32_t>::min());
-        CHECK(demoscene::float_to_fp16(std::nanf("")).bits() == std::numeric_limits <std::int32_t>::min());
     }
 }

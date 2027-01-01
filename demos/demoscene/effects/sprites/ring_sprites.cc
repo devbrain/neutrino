@@ -1,6 +1,6 @@
 #include "sprites.hh"
-#include "../../raster/pictures.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../raster/draw_picture.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <euler/coordinates/point2.hh>
 #include <euler/vector/vector.hh>
@@ -37,7 +37,7 @@ namespace {
  * second's starts on the first's last pixel. x² - y² is a word, which wraps below 0, and Abs
  * leaves a word as it is.
  */
-class ring_sprites final : public bas_program {
+class ring_sprites final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pattern(x, y) = 128 + ((x² - y²) mod 2¹⁶ and 127), scrolled 1 a retrace; "

@@ -34,8 +34,8 @@ namespace {
  * centre has an infinite field, held to the brightest colour, as the program's was.
  */
 class lit_metaballs final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     lit_metaballs();
@@ -69,7 +69,7 @@ std::uint8_t clamp256(double n) noexcept {
 }
 
 lit_metaballs::lit_metaballs()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     for (int i = 0; i < sine_values; ++i) {
         const double angle = euler::to_radians(euler::degree <double>(i)).value();
         m_sin[static_cast <std::size_t>(i)] = static_cast <float>(std::sin(angle));
@@ -88,7 +88,7 @@ lit_metaballs::lit_metaballs()
 }
 
 void lit_metaballs::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame_counter += deltatime * 100;
     const auto f = static_cast <std::size_t>(static_cast <int>(m_frame_counter) % sine_values);
     const float c = m_cos[f];

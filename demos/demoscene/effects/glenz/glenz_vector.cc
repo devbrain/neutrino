@@ -236,7 +236,7 @@ void glenz_vector_effect::draw_glenz_polygon(const std::vector <neutrino::point>
 
     // The facet's border, its lines adding 70 to what is under them
     auto draw_line = [&px](neutrino::point from, neutrino::point to, std::uint8_t border_col) {
-        for (const auto p : zingl_line_pixels(from, to)) {
+        for (const auto p : bresenham_line_pixels(from, to)) {
             if (p.x() >= 0 && p.x() < px.width() && p.y() >= 0 && p.y() < px.height()) {
                 std::uint8_t& pixel = px.row(p.y())[static_cast <std::size_t>(p.x())];
                 pixel = saturating_add(pixel, border_col);

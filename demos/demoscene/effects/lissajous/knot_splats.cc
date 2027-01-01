@@ -1,7 +1,7 @@
 #include "lissajous.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../raster/pixel_passes.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -122,8 +122,8 @@ constexpr std::array <equation, 7> equations{
  * cleared each frame, and on again.
  */
 class knot_splats final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     knot_splats();
@@ -157,10 +157,10 @@ private:
 };
 
 knot_splats::knot_splats()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
-    screen().set_palette(0, oldskewlish_color::lighting_gradient(0, 255, euler::vec3f{0.1f, 0, 0.05f},
-                                                               euler::vec3f{0.8f, 0.2f, 0.2f},
-                                                               euler::vec3f{0.9f, 0.8f, 0.8f}, 1));
+    : screen_effect(mode_13h_framework, frame_start::keep) {
+    screen().set_palette(0, lit_gradient(0, 255, euler::vec3f{0.1f, 0, 0.05f},
+                                         euler::vec3f{0.8f, 0.2f, 0.2f},
+                                         euler::vec3f{0.9f, 0.8f, 0.8f}, 1));
     init_z(0);
 }
 
@@ -197,7 +197,7 @@ void knot_splats::frame() {
     } else {
         std::ranges::fill(screen().pixels(), std::uint8_t{0});
     }
-    draw(static_cast <float>(oldskewlish_milliseconds(time())));
+    draw(static_cast <float>(milliseconds_since_start(time())));
 }
 
 void knot_splats::draw(float elapsed_time) {

@@ -48,8 +48,8 @@ namespace {
  * the per-pixel ones in doubles, as the sample's two sources did.
  */
 class raycast_tunnel_effect final : public screen_effect {
-    static constexpr int width = oldskewlish_x.size.width;
-    static constexpr int height = oldskewlish_x.size.height;
+    static constexpr int width = window_320x200.size.width;
+    static constexpr int height = window_320x200.size.height;
 
 public:
     raycast_tunnel_effect();
@@ -90,7 +90,7 @@ private:
 };
 
 raycast_tunnel_effect::raycast_tunnel_effect()
-    : screen_effect(oldskewlish_x, frame_start::keep) {
+    : screen_effect(window_320x200, frame_start::keep) {
     screen().set_palette(0, tunnel_texture::palette(0));
 }
 
@@ -217,9 +217,9 @@ void raycast_tunnel_effect::per_pixel(float delta_time) {
 
 void raycast_tunnel_effect::frame() {
     if (m_algorithm == 0) {
-        interpolated(oldskewlish_time_step(time()));
+        interpolated(milliseconds_since_last_frame(time()));
     } else {
-        per_pixel(oldskewlish_time_step(time()));
+        per_pixel(milliseconds_since_last_frame(time()));
     }
 }
 

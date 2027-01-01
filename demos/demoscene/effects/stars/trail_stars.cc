@@ -36,8 +36,8 @@ namespace {
  * sample's switch does. T is the sample's Space, which is the card's here.
  */
 class trail_stars final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     trail_stars();
@@ -78,7 +78,7 @@ private:
 };
 
 trail_stars::trail_stars()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     screen().set_palette(grey_palette());
     for (star& s : m_stars) {
         init_star(s);
@@ -102,9 +102,9 @@ void trail_stars::keys(const neutrino::input_snapshot& in) {
 }
 
 void trail_stars::init_star(star& s) {
-    s.position.x = oldskewlish_float_random(m_random, -width / 2, width / 2);
-    s.position.y = oldskewlish_float_random(m_random, -height / 2, height / 2);
-    s.position.z = oldskewlish_float_random(m_random, far_length, far_length * 2);
+    s.position.x = random_between(m_random, static_cast <float>(-width / 2), static_cast <float>(width / 2));
+    s.position.y = random_between(m_random, static_cast <float>(-height / 2), static_cast <float>(height / 2));
+    s.position.z = random_between(m_random, far_length, far_length * 2);
     s.z_speed = 2;
     s.proj = focal_length / s.position.z;
     s.screen.x = static_cast <int>(s.position.x * s.proj);
@@ -148,14 +148,14 @@ void trail_stars::draw_line(int x1, int y1, int x2, int y2, std::uint8_t color) 
         return;
     }
     const auto video = screen().pixels();
-    for (const auto p : zingl_line_pixels({x1, y1}, {x2, y2})) {
+    for (const auto p : bresenham_line_pixels({x1, y1}, {x2, y2})) {
         video[static_cast <std::size_t>(p.y() * width + p.x())] = color;
     }
 }
 
 void trail_stars::frame() {
-    const std::uint32_t elapsed = oldskewlish_milliseconds(time()) - m_start;
-    const std::uint32_t dt = oldskewlish_milliseconds(time()) - m_prev;
+    const std::uint32_t elapsed = milliseconds_since_start(time()) - m_start;
+    const std::uint32_t dt = milliseconds_since_start(time()) - m_prev;
     switch (m_draw_type) {
         case 0: attenuate_screen(); break;
         case 1: blur_screen(); break;
@@ -179,7 +179,7 @@ void trail_stars::frame() {
             s.z_speed += static_cast <float>(dt) * 0.0005f;
         }
     }
-    m_prev = oldskewlish_milliseconds(time());
+    m_prev = milliseconds_since_start(time());
 }
 
 } // namespace

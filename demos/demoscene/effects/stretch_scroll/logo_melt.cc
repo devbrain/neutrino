@@ -1,6 +1,6 @@
 #include "stretchers.hh"
-#include "../../pictures/bas_logo.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/explorer_logo_small.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cstddef>
@@ -26,7 +26,7 @@ namespace {
  * Port notes: EFFECT2 by Bas van Gaalen ("Bitmap effect, no2"). Its copy of row 199 into the
  * memory past the screen, which nothing read, is left out.
  */
-class logo_melt final : public bas_program {
+class logo_melt final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "strip s = random(22): top(s) -= 5 while top(s) > 149; every strip's rows top..198 move down 1";
@@ -46,11 +46,11 @@ private:
 retrace_task logo_melt::run() {
     set_mode_13h();
     // InstallColors
-    set_palette(bas_logo::palette());
+    set_palette(explorer_logo_small::palette());
     // PutPicture: the logo's columns from 1, as the program reads them
     const std::span <std::uint8_t> pixels = screen().pixels();
     randomize();
-    bas_logo::put(pixels, left, 150);
+    explorer_logo_small::put(pixels, left, 150);
     co_await delay(1000);
     std::array <int, strips> top{};
     top.fill(screen_height - 1);

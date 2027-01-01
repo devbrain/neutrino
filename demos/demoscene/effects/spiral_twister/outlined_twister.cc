@@ -1,6 +1,7 @@
 #include "spirals.hh"
+#include "../../geometry/fixed16.hh"
 #include "../../runtime/x86_conversion.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/core/types.hh>
@@ -35,8 +36,8 @@ namespace {
  * sines in doubles; a negative step of shade is shifted as x86 shifts it.
  */
 class outlined_twister final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     outlined_twister();
@@ -70,7 +71,7 @@ private:
 };
 
 outlined_twister::outlined_twister()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     screen().set_palette_color(0, neutrino::color(0x88, 0x88, 0x88));                 // background
     screen().set_palette_color(1, neutrino::color(0x66, 0x66, 0x66));                 // shadow
     screen().set_palette_color(2, neutrino::color(0x00, 0x00, 0x00));                        // outline
@@ -78,7 +79,7 @@ outlined_twister::outlined_twister()
     for (int i = 0; i < 4; ++i) {
         const int i1 = gradient_first_index + gradient_size * i;
         const int i2 = gradient_first_index + gradient_size * (i + 1) - 1;
-        screen().set_palette(i1, oldskewlish_color::linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
+        screen().set_palette(i1, linear_gradient(i1, colors[static_cast <std::size_t>(i)], i2, 0));
     }
 }
 
@@ -126,7 +127,7 @@ void outlined_twister::draw_face_row(const vertex& v1, const vertex& v2, int y) 
 void outlined_twister::frame() {
     const auto pixels = screen().pixels();
     std::ranges::fill(pixels, std::uint8_t{0});
-    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.002);
     std::array <vertex, 4> v{};
     for (int i = 0; i < 4; ++i) {

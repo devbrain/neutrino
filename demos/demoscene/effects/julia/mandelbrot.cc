@@ -30,8 +30,8 @@ namespace {
  * float constants, kept so; the blocks at the end are its own.
  */
 class mandelbrot final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     mandelbrot();
@@ -55,7 +55,7 @@ private:
 };
 
 mandelbrot::mandelbrot()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     screen().set_palette(neutrino::vga_palette());
 }
 

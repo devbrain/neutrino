@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/lines.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -77,7 +77,7 @@ private:
     void frame() override;
 
     std::size_t m_object = 0;
-    u3d_angles m_angles{0, 128, 0};
+    byte_angles m_angles{0, 128, 0};
 };
 
 hidden_lines::hidden_lines()
@@ -99,8 +99,8 @@ void hidden_lines::frame() {
     std::array <int, most_points> yp{};
     std::array <int, most_points> z{};
     for (std::size_t n = 0; n < object.mesh.points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(object.mesh.points[n], m_angles, u3d_unit_tables());
-        const neutrino::point s = u3d_project(r, u3d_eye_distance, screen().centre());
+        const euler::vec3i r = rotate_by_tables(object.mesh.points[n], m_angles, negated_trig_tables());
+        const neutrino::point s = perspective_project(r, eye_distance, screen().centre());
         xp[n] = s.x;
         yp[n] = s.y;
         z[n] = r.z();
@@ -108,7 +108,7 @@ void hidden_lines::frame() {
     const auto pixels = screen().pixels();
     for (const face_depth& f : sort_faces(object.mesh.faces, z)) {
         const auto& p = object.mesh.faces[f.face];
-        if (u3d_faces_front({xp[p[0]], yp[p[0]]}, {xp[p[1]], yp[p[1]]}, {xp[p[2]], yp[p[2]]})) {
+        if (faces_front({xp[p[0]], yp[p[0]]}, {xp[p[1]], yp[p[1]]}, {xp[p[2]], yp[p[2]]})) {
             for (std::size_t e = 0; e < 4; ++e) {
                 const std::size_t from = p[e];
                 const std::size_t to = p[(e + 1) % 4];

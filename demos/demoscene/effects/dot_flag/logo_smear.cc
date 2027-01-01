@@ -1,6 +1,6 @@
 #include "flags.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../pictures/bas_logo.hh"
+#include "../../pictures/explorer_logo_small.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -59,7 +59,7 @@ private:
 logo_smear::logo_smear()
     : screen_effect(vga_640x480, frame_start::keep) {
     fill_sine_table(m_tab, {.amplitude = amp, .offset = ofs, .period = len});
-    screen().set_palette(0, bas_logo::palette());
+    screen().set_palette(0, explorer_logo_small::palette());
     start();
 }
 
@@ -76,7 +76,7 @@ void logo_smear::keys(const neutrino::input_snapshot& in) {
 }
 
 void logo_smear::frame() {
-    const auto& picture = bas_logo::pixels();
+    const auto& picture = explorer_logo_small::pixels();
     const auto pixels = screen().pixels();
     m_xstart = (m_xstart + xspd) % len;
     m_ystart = (m_ystart + yspd) % len;
@@ -89,7 +89,7 @@ void logo_smear::frame() {
             const int j = m_tab[static_cast <std::size_t>(yidx)];
             yidx = (yidx + ystep) % len;
             pixels[static_cast <std::size_t>((y + j) * width + x + i)] =
-                picture[static_cast <std::size_t>(y * bas_logo::width + x)];
+                picture[static_cast <std::size_t>(y * explorer_logo_small::width + x)];
         }
     }
 }

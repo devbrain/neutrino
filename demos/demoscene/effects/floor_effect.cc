@@ -1,7 +1,7 @@
 #include "../gallery/effect_base.hh"
 #include "../gallery/effects.hh"
-#include "../runtime/x86_conversion.hh"
-#include "../screen/oldskewlish_color.hh"
+#include "../geometry/fixed16.hh"
+#include "../screen/palette.hh"
 #include "../screen/screen_effect.hh"
 
 #include <euler/angles/angle_ops.hh>
@@ -65,8 +65,8 @@ std::array <std::uint8_t, texture_size * texture_size> make_texture() {
 /// The texture's 16 colours.
 std::array <neutrino::color, texture_colors> texture_palette() {
     std::array <neutrino::color, texture_colors> colors{};
-    colors[0] = oldskewlish_color::to_color(0x000000);
-    colors[1] = oldskewlish_color::to_color(0x1e1814);
+    colors[0] = hex_color(0x000000);
+    colors[1] = hex_color(0x1e1814);
     constexpr std::array <int, 3> dark{70, 56, 44};
     constexpr std::array <int, 3> light{236, 214, 170};
     for (int i = 2; i < texture_colors; ++i) {
@@ -95,8 +95,8 @@ std::array <neutrino::color, texture_colors> texture_palette() {
  * row's sums can pass an int's range and wrap, as its ints do on the x86.
  */
 class floor_effect final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     floor_effect();
@@ -108,7 +108,7 @@ private:
 };
 
 floor_effect::floor_effect()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     // RestorePalette of the texture's colours, then DarkenPaletteToBlack(0, 16, 16)
     const auto colors = texture_palette();
     for (int j = 0; j < shading_levels; ++j) {
@@ -125,7 +125,7 @@ floor_effect::floor_effect()
 }
 
 void floor_effect::frame() {
-    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto seconds = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     const double t = static_cast <double>(seconds);
     const auto user_x = static_cast <int>(256 * std::cos(t));
@@ -137,7 +137,7 @@ void floor_effect::frame() {
     const auto angle_left = static_cast <float>(static_cast <double>(user_angle) - fov / 2);
     const auto angle_right = static_cast <float>(static_cast <double>(user_angle) + fov / 2);
     const float rendering_height_inv = 1.0f / static_cast <float>(height - sky_rows - 1);
-    const auto fp16 = [](double v) { return float_to_fp16(static_cast <float>(v)); };
+    const auto fp16 = [](double v) { return to_fixed16(static_cast <float>(v)); };
 
     const auto pixels = screen().pixels();
     std::size_t to = static_cast <std::size_t>(sky_rows) * width;

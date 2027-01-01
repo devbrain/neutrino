@@ -1,7 +1,7 @@
 #include "texture_cubes.hh"
 #include "cube3_obj.hh"
-#include "../../geometry/retro_model.hh"
-#include "../../raster/retro_gfx.hh"
+#include "../../geometry/obj_model.hh"
+#include "../../raster/lines.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -55,13 +55,13 @@ private:
 
     std::array <std::uint8_t, image_width * image_height> m_image{};
     std::array <std::array <std::uint8_t, bitmap_width>, bitmap_height> m_bitmap{};
-    retro_model m_model = retro_model::load(assets::cube3_obj_data());
+    obj_model m_model = obj_model::load(assets::cube3_obj_data());
     float m_frame = 0;
-    retro_angles m_angles;
+    radian_angles m_angles;
 };
 
 scrollercube::scrollercube()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     static constexpr std::array <std::array <int, font_width>, font_height> font{{
         {10, 30, 30, 30, 10},
         {30, 90, 70, 50, 30},
@@ -90,7 +90,7 @@ scrollercube::scrollercube()
 }
 
 void scrollercube::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame = static_cast <float>(static_cast <double>(m_frame) + deltatime * 100);
     // Move scroller
     for (int x = 0; x < image_width; ++x) {
@@ -103,7 +103,7 @@ void scrollercube::frame() {
     }
     // Draw square, then the second one inside it
     const auto line = [this](int x1, int y1, int x2, int y2) {
-        retro_gfx::draw_line(m_image, x1, y1, x2, y2, 60, image_width);
+        draw_line(m_image, x1, y1, x2, y2, 60, image_width);
     };
     for (int edge = 0; edge < 2; ++edge) {
         line(0, edge, image_width - 1, edge);

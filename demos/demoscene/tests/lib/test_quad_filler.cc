@@ -127,7 +127,7 @@ TEST_SUITE("demoscene::lib::quad_filler") {
 
     TEST_CASE("u_vga's fill fills from one left of a row's ends, rows 1 to 199 and ends 1 to 319") {
         std::vector <std::uint8_t> screen(320 * 200, 0);
-        demoscene::quad_filler polygon = demoscene::quad_filler::u_vga();
+        demoscene::quad_filler polygon = demoscene::quad_filler::inset_by_one();
         polygon.fill(screen, {10, 20, 20, 10}, {10, 10, 20, 20}, 5);
         const painted square = paint(screen, 5);
         CHECK(square.count == 11 * 12);
@@ -152,7 +152,7 @@ TEST_SUITE("demoscene::lib::quad_filler") {
 
     TEST_CASE("u_vga's fill starts each call from no row ends: a row whose edges set one is not filled") {
         std::vector <std::uint8_t> screen(320 * 200, 0);
-        demoscene::quad_filler polygon = demoscene::quad_filler::u_vga();
+        demoscene::quad_filler polygon = demoscene::quad_filler::inset_by_one();
         polygon.fill(screen, {10, 50, 50, 10}, {10, 10, 20, 20}, 1);
         // Edges across a row set its first end only: a quadrilateral flat on one row leaves it
         // unfilled, where the clipped fill would reach to the end the square left
@@ -163,7 +163,7 @@ TEST_SUITE("demoscene::lib::quad_filler") {
     TEST_CASE("the fills throw for a screen of fewer than 320x200 pixels") {
         std::vector <std::uint8_t> small(320 * 199, 0);
         for (demoscene::quad_filler polygon : {demoscene::quad_filler::clipped(), demoscene::quad_filler::unclipped(),
-                                               demoscene::quad_filler::u_vga()}) {
+                                               demoscene::quad_filler::inset_by_one()}) {
             CHECK_THROWS_AS(polygon.fill(small, {10, 50, 50, 10}, {10, 10, 20, 20}, 1), std::invalid_argument);
         }
         CHECK(std::ranges::count(small, 0) == 320 * 199);

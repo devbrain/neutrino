@@ -12,7 +12,7 @@
 namespace demoscene {
 
 dwitter_program::dwitter_program(std::source_location made_in)
-    : screen_effect(oldskewlish_x86, frame_start::clear, made_in) {
+    : screen_effect(mode_13h_framework, frame_start::clear, made_in) {
     screen().set_palette(grey_palette());
 }
 
@@ -58,7 +58,7 @@ void dwitter_program::fill_rect(float left, float top, float across, float down)
 }
 
 void dwitter_program::frame() {
-    dweet(static_cast <float>(oldskewlish_milliseconds(time()) * 0.001));
+    dweet(static_cast <float>(milliseconds_since_start(time()) * 0.001));
 }
 
 } // namespace demoscene

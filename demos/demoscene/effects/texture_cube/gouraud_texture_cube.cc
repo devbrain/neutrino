@@ -1,10 +1,10 @@
 #include "texture_cubes.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/meshes.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../geometry/u3d.hh"
-#include "../../pictures/bas_pictures.hh"
-#include "../../raster/pictures.hh"
-#include "../../raster/retro_poly.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
+#include "../../raster/draw_picture.hh"
+#include "../../raster/polygon_fills.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -60,14 +60,14 @@ private:
     std::array <std::array <int, 3>, 12> m_vt{};
     std::array <std::uint8_t, 256> m_magntab{};     // the breathing's sine
     std::uint8_t m_magidx = 0;
-    u3d_angles m_angles{};
+    byte_angles m_angles{};
 };
 
 gouraud_texture_cube::gouraud_texture_cube()
     : screen_effect(mode_13h, frame_start::clear) {
-    const picture& pcx = gfxfx2_picture();
+    const picture& pcx = gfx_fx2_tiles();
     draw_picture(m_picture, texture_width, 0, 0, pcx);      // its top left, the rest cut off
-    screen().set_palette(0, dac_palette(pcx.palette));
+    screen().set_palette(0, to_dac_colors(pcx.palette));
     set_uv(0, 88);
     fill_sine_table(m_magntab, {.amplitude = 20, .offset = 22, .turns = 2, .period = 255});
 }
@@ -88,24 +88,24 @@ void gouraud_texture_cube::set_uv(int low, int high) {
 
 void gouraud_texture_cube::frame() {
     const neutrino::point centre = screen().centre();
-    std::array <u3d_tmap_corner, 8> corners{};
-    for (std::size_t i = 0; i < bas_tmap_cube_points.size(); ++i) {
-        const mesh_point& p = bas_tmap_cube_points[i];
-        const euler::vec3d r = u3d_rotate_real({double(p.x()), double(p.y()), double(p.z())}, m_angles);
-        corners[i] = u3d_tmap_project(r, depth, centre);
+    std::array <shaded_corner, 8> corners{};
+    for (std::size_t i = 0; i < triangulated_cube_20_points.size(); ++i) {
+        const mesh_point& p = triangulated_cube_20_points[i];
+        const euler::vec3d r = rotate_in_reals({double(p.x()), double(p.y()), double(p.z())}, m_angles);
+        corners[i] = project_shaded_corner(r, depth, centre);
     }
-    for (std::size_t i = 0; i < bas_tmap_cube_faces.size(); ++i) {
-        const auto& [p0, p1, p2] = bas_tmap_cube_faces[i];
-        if (u3d_faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
+    for (std::size_t i = 0; i < triangulated_cube_20_faces.size(); ++i) {
+        const auto& [p0, p1, p2] = triangulated_cube_20_faces[i];
+        if (faces_front(corners[p0].screen, corners[p1].screen, corners[p2].screen)) {
             const auto corner = [&](std::size_t p, std::size_t n) {
-                const u3d_tmap_corner& k = corners[p];
-                return retro_poly::polygon_point{
+                const shaded_corner& k = corners[p];
+                return polygon_fills::polygon_point{
                     .screen = {static_cast <float>(k.screen.x), static_cast <float>(k.screen.y)},
-                    .c = static_cast <float>(k.shade),
+                    .color = static_cast <float>(k.shade),
                     .uv = {static_cast <float>(m_ut[i][n]), static_cast <float>(m_vt[i][n])}};
             };
-            const std::array <retro_poly::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
-            retro_poly::draw_gouraud_texture_polygon(screen().pixels(), triangle, m_picture, texture_width);
+            const std::array <polygon_fills::polygon_point, 3> triangle{corner(p0, 0), corner(p1, 1), corner(p2, 2)};
+            polygon_fills::draw_gouraud_textured_polygon(screen().pixels(), triangle, m_picture, texture_width);
         }
     }
     m_magidx = static_cast <std::uint8_t>(m_magidx + 5);

@@ -1,5 +1,5 @@
 #include "metaballs.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -33,8 +33,8 @@ namespace {
  * power of a negative number, no number, which its cast to a byte turned to 0 on x86.
  */
 class additive_blobs final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     additive_blobs();
@@ -59,7 +59,7 @@ private:
 };
 
 additive_blobs::additive_blobs()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     for (int i = 0; i < 256; ++i) {
         screen().set_palette_color(i, neutrino::color(static_cast <std::uint8_t>(i / 2.5),
                                                       static_cast <std::uint8_t>(i / 1.5),
@@ -84,8 +84,8 @@ additive_blobs::additive_blobs()
 
 void additive_blobs::frame() {
     for (euler::point2i& b : m_blobs) {
-        b.x += retro_below(m_random, 5) - 2;
-        b.y += retro_below(m_random, 5) - 2;
+        b.x += random_scaled(m_random, 5) - 2;
+        b.y += random_scaled(m_random, 5) - 2;
     }
     const auto fb = screen().pixels();
     for (euler::point2i& b : m_blobs) {

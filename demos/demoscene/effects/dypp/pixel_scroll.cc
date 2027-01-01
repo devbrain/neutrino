@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../raster/scroll.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
@@ -24,7 +24,7 @@ namespace {
  * BIOS for the font of INT 43h, which a VGA keeps pointing at its 8x8 font. It starts its text
  * again one short of the end, so the last character, a space, never shows.
  */
-class pixel_scroll final : public bas_program {
+class pixel_scroll final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pixel (319, 192 + i) = ColTab[i] where bit c of font[ch][i], then x ← x - 1";

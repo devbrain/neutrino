@@ -1,7 +1,7 @@
 #include "stars.hh"
-#include "../../geometry/u3d.hh"
-#include "../../pictures/bas_pictures.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../geometry/byte_angle_3d.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <euler/coordinates/point3.hh>
 
@@ -29,7 +29,7 @@ namespace {
  * Port notes: 3D_STARS by Bas van Gaalen, on his u_3d unit's perspective, round GFXFX2's logo in
  * the screen's bottom right corner.
  */
-class logo_stars final : public bas_program {
+class logo_stars final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "(x', y') = (160, 100) + 200·(x, y) / (z - 200), z ← z + 2 (to -100 past 198), c = (z + 100) / 9";
@@ -56,9 +56,9 @@ void logo_stars::place(euler::point3i& p) {
 
 retrace_task logo_stars::run() {
     // init: the logo in the corner, then the stars
-    const picture& logo = gfxfx2_logo();
+    const picture& logo = gfx_fx2_logo();
     set_mode_13h();
-    set_palette(dac_palette(logo.palette));
+    set_palette(to_dac_colors(logo.palette));
     draw_image(screen_width - 1 - logo.width, screen_height - 1 - logo.height, logo);
     randomize();
     std::array <euler::point3i, star_count> stars{};
@@ -89,7 +89,7 @@ retrace_task logo_stars::run() {
                 p.z = -100;
                 place(p);
             }
-            drawn[i] = u3d_project(p.vec(), u3d_eye_distance, centre);
+            drawn[i] = perspective_project(p.vec(), eye_distance, centre);
             draw_dark(drawn[i], static_cast <std::uint8_t>((p.z + 100) / 9));
         }
     } while (!key_pressed());

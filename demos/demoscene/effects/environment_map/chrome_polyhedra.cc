@@ -73,7 +73,7 @@ private:
         std::size_t v0, v1, v2;
     };
 
-    /// A triangle's corner: its pixel and its envmap coordinates there.
+    /// A triangle's corner: its pixel and its environment-map coordinates there.
     struct env_corner {
         euler::point2 <int> pixel;
         euler::vec2 <float> uv;
@@ -281,7 +281,7 @@ void environcube_effect::rasterize_env_triangle(const env_corner& c0, const env_
     const neutrino::render_pos a = position(c0);
     const neutrino::render_pos b = position(c1);
     const neutrino::render_pos c = position(c2);
-    // The envmap coordinates, affine across the triangle and read at each pixel's centre
+    // The environment-map coordinates, affine across the triangle and read at each pixel's centre
     const triangle_plane u_plane(a, b, c, c0.uv.x(), c1.uv.x(), c2.uv.x());
     const triangle_plane v_plane(a, b, c, c0.uv.y(), c1.uv.y(), c2.uv.y());
     const std::uint8_t* env = m_envmap.data();

@@ -31,11 +31,11 @@ class metaballs_program {
 public:
     metaballs_program() {
         for (ball& b : m_balls) {
-            b.x = static_cast <float>(retro_below(m_random, 320));
-            b.y = static_cast <float>(retro_below(m_random, 240));
-            b.vx = retro_below(m_random, 2.0f);
-            b.vy = retro_below(m_random, 2.0f);
-            b.r = static_cast <float>(retro_below(m_random, 10) + 10);
+            b.x = static_cast <float>(random_scaled(m_random, 320));
+            b.y = static_cast <float>(random_scaled(m_random, 240));
+            b.vx = random_scaled(m_random, 2.0f);
+            b.vy = random_scaled(m_random, 2.0f);
+            b.r = static_cast <float>(random_scaled(m_random, 10) + 10);
         }
     }
     [[nodiscard]] bool white(int x, int y) const {
@@ -82,8 +82,8 @@ public:
     }
     const std::vector <int>& frame() {
         for (auto& p : m_pos) {
-            p[0] += retro_below(m_random, 5) - 2;
-            p[1] += retro_below(m_random, 5) - 2;
+            p[0] += random_scaled(m_random, 5) - 2;
+            p[1] += random_scaled(m_random, 5) - 2;
         }
         std::fill(m_screen.begin(), m_screen.end(), 0);
         for (auto& p : m_pos) {

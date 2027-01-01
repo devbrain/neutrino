@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace demoscene {
+namespace demoscene::xsharp {
 
 namespace {
 
@@ -24,7 +24,7 @@ const std::array <std::int32_t, right_angle + 1>& cosines() {
         std::array <std::int32_t, right_angle + 1> t{};
         double angle = 0.0;
         for (std::int32_t& c : t) {
-            c = xsharp_fixed(std::cos(angle));
+            c = to_fixed(std::cos(angle));
             angle = angle + step;
         }
         return t;
@@ -47,7 +47,7 @@ const std::array <std::int32_t, right_angle + 1>& cosines() {
 
 // Rows p and q of @p m turned: p = c·p + s'·q and q = s''·p + c·q, as AppendRotationX to Z work
 // them out
-void rotate_rows(xsharp_transform& m, std::size_t p, std::size_t q, std::int32_t p_sine, std::int32_t q_sine,
+void rotate_rows(transform& m, std::size_t p, std::size_t q, std::int32_t p_sine, std::int32_t q_sine,
                  std::int32_t c) noexcept {
     std::array <std::int32_t, 3> new_p{};
     std::array <std::int32_t, 3> new_q{};
@@ -119,12 +119,12 @@ real_point unit_normal_end(const real_point& base, const real_point& first, cons
 }
 
 [[nodiscard]] fixed_vector fixed_of(const real_point& p) noexcept {
-    return {xsharp_fixed(p.x), xsharp_fixed(p.y), xsharp_fixed(p.z)};
+    return {to_fixed(p.x), to_fixed(p.y), to_fixed(p.z)};
 }
 
 } // namespace
 
-fixed_angle xsharp_cos_sin(int tenths) {
+fixed_angle cos_sin(int tenths) {
     // CosSin takes the angle in 16 bits, into 0 to 3600 by whole turns
     int a = static_cast <std::int16_t>(tenths);
     while (a < 0) {
@@ -148,7 +148,7 @@ fixed_angle xsharp_cos_sin(int tenths) {
     return {-cosine(right_angle - c), -cosine(c)};
 }
 
-fixed_vector xsharp_transform_point(const xsharp_transform& m, const fixed_vector& v) noexcept {
+fixed_vector transform_point(const transform& m, const fixed_vector& v) noexcept {
     const auto row = [&v](const std::array <std::int32_t, 4>& r) {
         return x86_sum(sum3(fixed_multiply_rounded(r[0], v.x), fixed_multiply_rounded(r[1], v.y),
                             fixed_multiply_rounded(r[2], v.z)),
@@ -157,8 +157,8 @@ fixed_vector xsharp_transform_point(const xsharp_transform& m, const fixed_vecto
     return {row(m[0]), row(m[1]), row(m[2])};
 }
 
-xsharp_transform xsharp_concat(const xsharp_transform& first, const xsharp_transform& second) noexcept {
-    xsharp_transform out{};
+transform concat(const transform& first, const transform& second) noexcept {
+    transform out{};
     for (std::size_t r = 0; r < 3; ++r) {
         for (std::size_t c = 0; c < 4; ++c) {
             out[r][c] = sum3(fixed_multiply_rounded(first[r][0], second[0][c]),
@@ -170,40 +170,40 @@ xsharp_transform xsharp_concat(const xsharp_transform& first, const xsharp_trans
     return out;
 }
 
-fixed_vector xsharp_spot_direction(const fixed_vector& rays, const xsharp_transform& world_to_view) {
+fixed_vector spot_direction(const fixed_vector& rays, const transform& world_to_view) {
     const double x = rays.x / 65536.0;
     const double y = rays.y / 65536.0;
     const double z = rays.z / 65536.0;
     const double length = std::sqrt(x * x + y * y + z * z);
     if (length == 0.0) {
-        throw std::invalid_argument("xsharp_spot_direction: rays of no length");
+        throw std::invalid_argument("spot_direction: rays of no length");
     }
-    const fixed_vector world{xsharp_fixed(x / length), xsharp_fixed(y / length), xsharp_fixed(z / length)};
-    const fixed_vector view = xsharp_transform_point(world_to_view, world);
+    const fixed_vector world{to_fixed(x / length), to_fixed(y / length), to_fixed(z / length)};
+    const fixed_vector view = transform_point(world_to_view, world);
     return {x86_difference(0, view.x), x86_difference(0, view.y), x86_difference(0, view.z)};
 }
 
-void xsharp_rotate_x(xsharp_transform& m, int tenths) {
-    const fixed_angle a = xsharp_cos_sin(tenths);
+void rotate_x(transform& m, int tenths) {
+    const fixed_angle a = cos_sin(tenths);
     rotate_rows(m, 1, 2, x86_difference(0, a.sin), a.sin, a.cos);
 }
 
-void xsharp_rotate_y(xsharp_transform& m, int tenths) {
-    const fixed_angle a = xsharp_cos_sin(tenths);
+void rotate_y(transform& m, int tenths) {
+    const fixed_angle a = cos_sin(tenths);
     rotate_rows(m, 0, 2, a.sin, x86_difference(0, a.sin), a.cos);
 }
 
-void xsharp_rotate_z(xsharp_transform& m, int tenths) {
-    const fixed_angle a = xsharp_cos_sin(tenths);
+void rotate_z(transform& m, int tenths) {
+    const fixed_angle a = cos_sin(tenths);
     rotate_rows(m, 0, 1, x86_difference(0, a.sin), a.sin, a.cos);
 }
 
-xsharp_mesh xsharp_ball(int radius, int bands) {
+mesh ball(int radius, int bands) {
     if (radius == 0) {
-        throw std::invalid_argument("xsharp_ball: a radius of 0");
+        throw std::invalid_argument("ball: a radius of 0");
     }
     if (bands < 2) {
-        throw std::invalid_argument("xsharp_ball: " + std::to_string(bands) + " bands, under 2");
+        throw std::invalid_argument("ball: " + std::to_string(bands) + " bands, under 2");
     }
     // GENBALL's PI
     constexpr double pi = 3.14159265358979323846;
@@ -223,11 +223,11 @@ xsharp_mesh xsharp_ball(int radius, int bands) {
     }
     points.push_back({0.0, static_cast <double>(-radius), 0.0});
 
-    xsharp_mesh mesh;
+    mesh mesh;
     // GENBALL's NUM_REAL_VERTS counts 2 + 1 + the bands' + 1
     mesh.real_vertices = static_cast <std::size_t>(2 + 1 + around * (bands - 1) + 1);
     const auto add_face = [&](std::initializer_list <int> corners) {
-        xsharp_face f;
+        face f;
         f.normal_end = static_cast <int>(points.size());
         f.corners = static_cast <int>(corners.size());
         std::size_t k = 0;
@@ -259,20 +259,20 @@ xsharp_mesh xsharp_ball(int radius, int bands) {
     return mesh;
 }
 
-void transform_and_project_xsharp_object(xsharp_object& object, const xsharp_transform& world_to_view) {
-    constexpr std::int32_t projection = xsharp_fixed(-2.0 * 160);    // PROJECTION_RATIO · half the width
-    constexpr std::int32_t half = xsharp_fixed(0.5);
-    object.to_view = xsharp_concat(world_to_view, object.to_world);
+void transform_and_project(object& object, const transform& world_to_view) {
+    constexpr std::int32_t projection = to_fixed(-2.0 * 160);    // PROJECTION_RATIO · half the width
+    constexpr std::int32_t half = to_fixed(0.5);
+    object.to_view = concat(world_to_view, object.to_world);
     const std::vector <fixed_vector>& vertices = object.mesh.vertices;
     if (object.mesh.real_vertices > vertices.size()) {
-        throw std::invalid_argument("transform_and_project_xsharp_object: " +
+        throw std::invalid_argument("transform_and_project: " +
                                     std::to_string(object.mesh.real_vertices) + " vertices projected of " +
                                     std::to_string(vertices.size()));
     }
     object.in_view.resize(vertices.size());
     object.on_screen.resize(object.mesh.real_vertices);
     for (std::size_t i = 0; i < vertices.size(); ++i) {
-        object.in_view[i] = xsharp_transform_point(object.to_view, vertices[i]);
+        object.in_view[i] = transform_point(object.to_view, vertices[i]);
     }
     for (std::size_t i = 0; i < object.mesh.real_vertices; ++i) {
         const fixed_vector& v = object.in_view[i];
@@ -285,4 +285,4 @@ void transform_and_project_xsharp_object(xsharp_object& object, const xsharp_tra
     }
 }
 
-} // namespace demoscene
+} // namespace demoscene::xsharp

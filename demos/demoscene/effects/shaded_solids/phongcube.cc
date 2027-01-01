@@ -1,6 +1,6 @@
 #include "solids.hh"
 #include "cube_obj.hh"
-#include "../../geometry/retro_model.hh"
+#include "../../geometry/obj_model.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -45,15 +45,15 @@ private:
     void frame() override;
     void set_random_phong_palette();
 
-    retro_model m_model = retro_model::load(assets::cube_obj_data());
-    retro_angles m_angles;
+    obj_model m_model = obj_model::load(assets::cube_obj_data());
+    radian_angles m_angles;
 };
 
 phongcube::phongcube()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     set_random_phong_palette();
-    m_model.c = 0;
-    m_model.cintensity = 63 - m_model.c;
+    m_model.base_color = 0;
+    m_model.shade_count = 63 - m_model.base_color;
     m_model.set_light_source(0, 0, -1);
 }
 
@@ -88,7 +88,7 @@ void phongcube::set_random_phong_palette() {
 }
 
 void phongcube::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_angles.advance(deltatime);
     m_model.rotate(m_angles);
     m_model.project(50, screen().centre());

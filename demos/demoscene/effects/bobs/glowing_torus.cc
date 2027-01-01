@@ -1,8 +1,8 @@
 #include "bobs.hh"
 #include "torus_obj.hh"
-#include "../../geometry/retro_model.hh"
+#include "../../geometry/obj_model.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../raster/retro_gfx.hh"
+#include "../../raster/fire_blur.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <array>
@@ -33,7 +33,7 @@ namespace {
  * [x][y], as the program does.
  */
 class glowing_torus final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
+    static constexpr int width = window_320x240.size.width;
 
 public:
     glowing_torus();
@@ -61,15 +61,15 @@ private:
 
     void frame() override;
 
-    std::vector <retro_model::vertex> m_vertices;
+    std::vector <obj_model::vertex> m_vertices;
     std::array <float, sine_values> m_sin{};
     std::array <float, sine_values> m_cos{};
     double m_frame_counter = 0;
 };
 
 glowing_torus::glowing_torus()
-    : screen_effect(retro_320x240, frame_start::keep),
-      m_vertices(retro_model::load(assets::torus_obj_data()).vertices()) {
+    : screen_effect(window_320x240, frame_start::keep),
+      m_vertices(obj_model::load(assets::torus_obj_data()).vertices()) {
     fill_sine_table(m_sin, {.amplitude = 0.7});
     fill_sine_table(m_cos, {.shape = wave::cosine});
     for (int i = 0; i < colors; ++i) {
@@ -81,7 +81,7 @@ glowing_torus::glowing_torus()
 }
 
 void glowing_torus::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame_counter += deltatime * 200;
     const auto step = static_cast <int>(m_frame_counter);
     const auto pixels = screen().pixels();
@@ -89,8 +89,8 @@ void glowing_torus::frame() {
         const float cosa = m_cos[static_cast <std::size_t>((step + b) % sine_values)];
         const float sina = m_sin[static_cast <std::size_t>((step + b) % sine_values)];
         // the one angle about all three axes
-        const retro_turn turn = retro_turn::about_each(cosa, sina);
-        for (retro_model::vertex& v : m_vertices) {
+        const axis_turns turn = axis_turns::about_each(cosa, sina);
+        for (obj_model::vertex& v : m_vertices) {
             rotate_vertex(v, turn);
             project_vertex(v, 1, screen().centre(), 250);
             for (int y = 0; y < torus; ++y) {
@@ -108,7 +108,7 @@ void glowing_torus::frame() {
             }
         }
     }
-    retro_gfx::mean_blur(pixels, retro_gfx::blur_4_taps, 3, retro_gfx::blur_edges::clamp);
+    mean_blur(pixels, blur_4_taps, 3, blur_edges::clamp);
 }
 
 } // namespace

@@ -1,9 +1,9 @@
 #include "chaos_zooms.hh"
 #include "../../gallery/effect_base.hh"
 #include "../../pictures/picture.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <neutrino/input/input_snapshot.hh>
@@ -45,8 +45,8 @@ namespace {
  * in the sample's mix of floats and doubles. P swaps the palette.
  */
 class chaos_zoom_effect final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     chaos_zoom_effect();
@@ -73,7 +73,7 @@ private:
 };
 
 chaos_zoom_effect::chaos_zoom_effect()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     swap_palette();
 }
 
@@ -85,7 +85,7 @@ void chaos_zoom_effect::swap_palette() {
                                                     {f(1.0), f(1.0), f(0.5)}, {f(0.0), f(0.9), f(0.3)}}}
                     : std::array <euler::vec3f, 4>{{{f(0.5), f(0.5), f(0.5)}, {f(0.5), f(0.5), f(0.5)},
                                                     {f(1.0), f(1.0), f(1.0)}, {f(0.0), f(0.1), f(0.2)}}};
-    screen().set_palette(0, oldskewlish_color::trigonometric_gradient(0, 255, params));
+    screen().set_palette(0, cosine_gradient(0, 255, params));
     screen().set_palette_color(0, neutrino::color(0x00, 0x00, 0x00));
 }
 
@@ -96,13 +96,13 @@ void chaos_zoom_effect::keys(const neutrino::input_snapshot& in) {
 }
 
 void chaos_zoom_effect::frame() {
-    const std::uint32_t milliseconds = oldskewlish_milliseconds(time());
+    const std::uint32_t milliseconds = milliseconds_since_start(time());
     const auto elapsed_time = static_cast <float>(static_cast <double>(static_cast <float>(milliseconds)) * 0.001);
     m_color_segment = (m_color_segment + 1) % 64;
     const int color1 = 1 + m_color_segment * 4;
     const int color2 = std::min(m_color_segment * 4 + 4, 255);
     for (std::uint8_t& pixel : m_noise.pixels) {
-        pixel = static_cast <std::uint8_t>(oldskewlish_int_random(m_random, color1, color2));
+        pixel = static_cast <std::uint8_t>(random_between(m_random, color1, color2));
     }
     const auto buffer = screen().pixels();
     draw_picture(buffer, width, (width - m_noise.width) / 2, (height - m_noise.height) / 2, m_noise);

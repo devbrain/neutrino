@@ -1,7 +1,6 @@
 #include "tunnels.hh"
 #include "../../raster/pixel_passes.hh"
-#include "../../runtime/oldskewlish_timeline.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../runtime/millisecond_timeline.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -25,7 +24,6 @@ namespace demoscene {
 namespace {
 
 constexpr int texture_width = 16;
-using oldskewlish_color::palette;
 
 /**
  * GenerateWormholeMap: each of @p divs rings, @p spokes points round, at the ring's share of the
@@ -35,8 +33,8 @@ using oldskewlish_color::palette;
  * have it.
  */
 std::vector <std::uint8_t> wormhole_map(int stretch, bool vertical) {
-    constexpr int width = oldskewlish_x86.size.width;
-    constexpr int height = oldskewlish_x86.size.height;
+    constexpr int width = mode_13h_framework.size.width;
+    constexpr int height = mode_13h_framework.size.height;
     constexpr int spokes = 2304;
     constexpr int divs = 2304;
     constexpr int divisor = 8;
@@ -74,7 +72,7 @@ std::vector <std::uint8_t> wormhole_map(int stretch, bool vertical) {
 /// shades, a diamond, a ring and a cross, each shade k a k/15 share of its colour.
 struct texture {
     std::array <std::uint8_t, texture_width * texture_width> pixels{};
-    palette colors{};
+    palette_colors colors{};
 };
 
 texture make_texture(int kind) {
@@ -143,18 +141,18 @@ private:
 
     std::array <std::vector <std::uint8_t>, 2> m_maps{wormhole_map(25, true), wormhole_map(30, false)};
     std::array <texture, 3> m_textures{make_texture(0), make_texture(1), make_texture(2)};
-    palette m_black{};
+    palette_colors m_black{};
     int m_map = 0;
     int m_texture = 0;
     std::uint32_t m_startu = 0;
     std::uint32_t m_startv = 0;
     float m_previous_time = 0;
     bool m_display_map = false;
-    oldskewlish_timeline m_timeline;
+    millisecond_timeline m_timeline;
 };
 
 bent_wormhole::bent_wormhole()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     screen().set_palette(0, m_textures[0].colors);
 }
 
@@ -176,19 +174,19 @@ void bent_wormhole::switch_map_and_texture() {
 
 void bent_wormhole::animate_timeline(std::uint32_t system_time) {
     m_timeline.update(system_time);
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3000, 250,
-                                       m_textures[static_cast <std::size_t>(m_texture)].colors, m_black);
+    fade_palettes_over_time(screen(), m_timeline, 3000, 250,
+                            m_textures[static_cast <std::size_t>(m_texture)].colors, m_black);
     if (m_timeline.reached(3250)) {
         switch_map_and_texture();
     }
-    oldskewlish_color::fade_palette_time(screen(), m_timeline, 3250, 250, m_black,
-                                       m_textures[static_cast <std::size_t>(m_texture)].colors);
+    fade_palettes_over_time(screen(), m_timeline, 3250, 250, m_black,
+                            m_textures[static_cast <std::size_t>(m_texture)].colors);
     m_timeline.jump(3000, 3000 + 2500 * 4);
 }
 
 void bent_wormhole::frame() {
     // UpdateWormhole, its float time, the steps in double added to unsigned ints
-    const auto elapsed_time = static_cast <float>(static_cast <float>(oldskewlish_milliseconds(time())) * 0.8);
+    const auto elapsed_time = static_cast <float>(static_cast <float>(milliseconds_since_start(time())) * 0.8);
     const float dt = elapsed_time - m_previous_time;
     const auto add = [](std::uint32_t to, double step) {
         return static_cast <std::uint32_t>(static_cast <std::int64_t>(static_cast <double>(to) + step));
@@ -203,7 +201,7 @@ void bent_wormhole::frame() {
         return;
     }
     // the timeline first: the frame it switches on draws the new map and texture
-    animate_timeline(oldskewlish_milliseconds(time()));
+    animate_timeline(milliseconds_since_start(time()));
     const std::vector <std::uint8_t>& map = m_maps[static_cast <std::size_t>(m_map)];
     const auto& pixels = m_textures[static_cast <std::size_t>(m_texture)].pixels;
     const std::uint32_t scroll = (m_startu >> 8) + (m_startv >> 8) * texture_width;

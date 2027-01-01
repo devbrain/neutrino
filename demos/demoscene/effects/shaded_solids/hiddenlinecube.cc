@@ -1,6 +1,6 @@
 #include "solids.hh"
 #include "cube4_obj.hh"
-#include "../../geometry/retro_model.hh"
+#include "../../geometry/obj_model.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -39,23 +39,23 @@ private:
     void frame() override;
 
     glibc_random m_random;
-    retro_model m_model = retro_model::load(assets::cube4_obj_data());
-    retro_angles m_angles;
+    obj_model m_model = obj_model::load(assets::cube4_obj_data());
+    radian_angles m_angles;
 };
 
 hiddenlinecube::hiddenlinecube()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     // RETRO_SetColor(1, RANDOM(256), RANDOM(256), RANDOM(256)): the program's compiler works its
     // arguments out last first, and a 256 is 0 as a byte
-    const auto b = static_cast <std::uint8_t>(retro_below(m_random, 256));
-    const auto g = static_cast <std::uint8_t>(retro_below(m_random, 256));
-    const auto r = static_cast <std::uint8_t>(retro_below(m_random, 256));
+    const auto b = static_cast <std::uint8_t>(random_scaled(m_random, 256));
+    const auto g = static_cast <std::uint8_t>(random_scaled(m_random, 256));
+    const auto r = static_cast <std::uint8_t>(random_scaled(m_random, 256));
     screen().set_palette_color(1, neutrino::color(r, g, b));
-    m_model.c = 1;
+    m_model.base_color = 1;
 }
 
 void hiddenlinecube::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_angles.advance(deltatime);
     m_model.rotate(m_angles);
     m_model.project(50, screen().centre());

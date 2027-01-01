@@ -26,8 +26,8 @@ namespace {
  * Port notes: dotflag.cpp by Johan Gardhage (retro-demoeffects).
  */
 class dotflag final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     dotflag();
@@ -67,7 +67,7 @@ constexpr std::array <std::array <std::uint8_t, 16>, 10> swedish_flag{{
 }};
 
 dotflag::dotflag()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     fill_sine_table(m_sin, {.amplitude = 10, .turns = 2});
     screen().set_palette_color(0, neutrino::color(0, 0, 0));
     screen().set_palette_color(1, neutrino::color(0, 0, 255));
@@ -75,7 +75,7 @@ dotflag::dotflag()
 }
 
 void dotflag::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame_counter += deltatime * 100;
     const auto frame = static_cast <int>(m_frame_counter);
     const std::span <std::uint8_t> pixels = screen().pixels();

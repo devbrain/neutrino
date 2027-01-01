@@ -1,7 +1,7 @@
 #include "fires.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/pixel_passes.hh"
 #include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
@@ -53,8 +53,8 @@ private:
         {-20, -20, -20}, {-20, -20, 20}, {20, -20, 20}, {20, -20, -20},
         {-20, 20, -20}, {-20, 20, 20}, {20, 20, 20}, {20, 20, -20}}};
 
-    quad_filler m_polygon = quad_filler::u_vga();
-    u3d_angles m_angles{};
+    quad_filler m_polygon = quad_filler::inset_by_one();
+    byte_angles m_angles{};
 };
 
 fired_cube::fired_cube()
@@ -72,18 +72,18 @@ void fired_cube::frame() {
     std::array <int, 8> xp{};
     std::array <int, 8> yp{};
     std::array <int, 8> z{};
-    const u3d_tables& tables = u3d_unit_tables();
+    const trig_tables& tables = negated_trig_tables();
     for (std::size_t n = 0; n < points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(points[n], m_angles, tables);
-        const neutrino::point s = u3d_project(r, u3d_eye_distance, screen().centre());
+        const euler::vec3i r = rotate_by_tables(points[n], m_angles, tables);
+        const neutrino::point s = perspective_project(r, eye_distance, screen().centre());
         xp[n] = s.x;
         yp[n] = s.y;
         z[n] = r.z();
     }
     const int xo = tables.cosine[m_angles.x] / 2;
     const int yo = tables.sine[m_angles.x] / 3;
-    for (const face_depth& f : sort_faces(bas_cube_faces, z)) {
-        const auto& p = bas_cube_faces[f.face];
+    for (const face_depth& f : sort_faces(cube_faces, z)) {
+        const auto& p = cube_faces[f.face];
         m_polygon.fill(screen().pixels(), {xp[p[0]] + xo, xp[p[1]] + xo, xp[p[2]] + xo, xp[p[3]] + xo},
                        {yp[p[0]] + yo, yp[p[1]] + yo, yp[p[2]] + yo, yp[p[3]] + yo},
                        static_cast <std::uint8_t>(2 * f.depth + 200));

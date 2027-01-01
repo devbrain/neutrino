@@ -94,17 +94,17 @@ TEST_SUITE("demoscene::lib::depth_sort") {
     }
 
     TEST_CASE("the shared meshes' faces name their own points") {
-        CHECK(demoscene::bas_cube.points.size() == 8);
-        CHECK(demoscene::bas_cube.faces.size() == 6);
-        CHECK(demoscene::bas_hexagon.points.size() == 12);
-        CHECK(demoscene::bas_hexagon.faces.size() == 8);
-        CHECK(demoscene::bas_l4a.points.size() == 28);
-        CHECK(demoscene::bas_l4a.faces.size() == 9);
-        CHECK(demoscene::bas_tmap_cube.points.size() == 8);
-        CHECK(demoscene::bas_tmap_cube.faces.size() == 12);
-        CHECK(corners_in_range(demoscene::bas_cube));
-        CHECK(corners_in_range(demoscene::bas_hexagon));
-        CHECK(corners_in_range(demoscene::bas_l4a));
-        CHECK(corners_in_range(demoscene::bas_tmap_cube));
+        CHECK(demoscene::cube_60.points.size() == 8);
+        CHECK(demoscene::cube_60.faces.size() == 6);
+        CHECK(demoscene::hexagon_ring.points.size() == 12);
+        CHECK(demoscene::hexagon_ring.faces.size() == 8);
+        CHECK(demoscene::letters_l4a.points.size() == 28);
+        CHECK(demoscene::letters_l4a.faces.size() == 9);
+        CHECK(demoscene::triangulated_cube_20.points.size() == 8);
+        CHECK(demoscene::triangulated_cube_20.faces.size() == 12);
+        CHECK(corners_in_range(demoscene::cube_60));
+        CHECK(corners_in_range(demoscene::hexagon_ring));
+        CHECK(corners_in_range(demoscene::letters_l4a));
+        CHECK(corners_in_range(demoscene::triangulated_cube_20));
     }
 }

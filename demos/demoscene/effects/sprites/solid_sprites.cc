@@ -1,6 +1,6 @@
 #include "sprites.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cmath>
@@ -29,7 +29,7 @@ namespace {
  * Port notes: SPRITES3 by Bas van Gaalen, his sprites demo's third version, on his unit's sprite
  * routines. The border colours it set around its drawing, to time it, are not shown.
  */
-class solid_sprites final : public bas_program {
+class solid_sprites final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "sprite: (10 + s₁(a) + s₂(b), 20 + (s₂(a) + s₁(b))/2), a ← a + 2, b ← b + 1; "

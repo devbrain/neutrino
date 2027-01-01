@@ -1,6 +1,6 @@
 #include "sprites.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cstddef>
@@ -27,7 +27,7 @@ namespace {
  * Port notes: SPRITES1 by Bas van Gaalen, his sprites demo's first version, on his unit's sprite
  * routines. The border colours it set around its drawing, to time it, are not shown.
  */
-class ball_sprites final : public bas_program {
+class ball_sprites final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "ball: (s₁(a) + s₂(b), 20 + (s₂(a) + s₁(b))/2), a ← a + 1, b ← b + 3; "

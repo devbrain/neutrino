@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/rom_glyphs.hh"
 
 #include <array>
@@ -28,7 +28,7 @@ namespace {
  * counter's wrap from 255 to 0 is not where it was: that retrace leaves the old pictures behind,
  * until a character passes over them.
  */
-class dycp final : public bas_program {
+class dycp final : public pascal_program {
 public:
     dycp();
 

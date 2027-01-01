@@ -1,6 +1,6 @@
 #include "palette_fades.hh"
-#include "../../pictures/bas_pictures.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <cstddef>
 #include <memory>
@@ -24,7 +24,7 @@ namespace {
  * Port notes: PALTEST by Bas van Gaalen, on the routines of his palette unit, u_pal. The
  * picture's palette is its file's bytes over 4, as Bas's PCX loader read it. Enter is the key.
  */
-class paltest final : public bas_program {
+class paltest final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "fade: c·k / 64, k = 1..64; to white: c + (63 - c)·k / 64; between: c₁ + (c₀ - c₁)·k / 64";
@@ -36,7 +36,7 @@ public:
 private:
     retrace_task run() override;
 
-    palette m_picture = dac_palette(bots_picture().palette);
+    palette m_picture = to_dac_colors(bots_picture().palette);
 };
 
 retrace_task paltest::run() {

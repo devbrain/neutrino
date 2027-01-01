@@ -1,9 +1,9 @@
 #include "sprites.hh"
 #include "../../pictures/picture.hh"
-#include "../../raster/oldskewlish_gfx.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/circles.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/core/types.hh>
@@ -34,8 +34,8 @@ namespace {
  * here, is R.
  */
 class bob_snake final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     bob_snake();
@@ -57,7 +57,7 @@ private:
     void init_bobs();
 
     glibc_random m_random;
-    picture m_ball = oldskewlish_gfx::quadratic_sprite(32, 32, 128, 3, 3);
+    picture m_ball = radial_sprite(32, 32, 128, 3, 3);
     std::array <int, nmax> m_sine_x{};
     std::array <int, nmax> m_sine_y{};
     int m_var = 0;
@@ -67,10 +67,10 @@ private:
 };
 
 bob_snake::bob_snake()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     screen().set_palette_color(0, neutrino::color(0x00, 0x8e, 0x8e));
-    screen().set_palette(1, oldskewlish_color::lighting_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
-                                                               {1.f, 0.9f, 0.9f}, 10));
+    screen().set_palette(1, lit_gradient(1, 128, {0.3f, 0.1f, 0.1f}, {1.f, 0, 0},
+                                         {1.f, 0.9f, 0.9f}, 10));
     // ConfigureIntSineLUT: bias + amplitude·sin, the angle in double, the result truncated
     for (int i = 0; i < nmax; ++i) {
         const double s =
@@ -82,8 +82,8 @@ bob_snake::bob_snake()
 }
 
 void bob_snake::init_bobs() {
-    m_x1inc = oldskewlish_int_random(m_random, 16, 32);
-    m_y1inc = oldskewlish_int_random(m_random, 16, 32);
+    m_x1inc = random_between(m_random, 16, 32);
+    m_y1inc = random_between(m_random, 16, 32);
     m_count = 1;
 }
 
@@ -109,7 +109,7 @@ void bob_snake::frame() {
             const auto at = [](int n) { return static_cast <std::size_t>(n % nmax); };
             const int sx = m_sine_x[at(x1)] + m_sine_x[at(x2)];
             const int sy = m_sine_y[at(y1)] + m_sine_y[at(y2)];
-            draw_picture(video, oldskewlish_gfx::width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});
+            draw_picture(video, width, sx, sy, m_ball, {.op = picture_op::keyed, .key = 0});
             x1 += 57;
             y1 += 29;
             y2 += 43;

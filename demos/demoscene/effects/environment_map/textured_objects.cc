@@ -1,6 +1,6 @@
 #include "environment_maps.hh"
-#include "vollmer_program.hh"
-#include "../../geometry/vollmer_object.hh"
+#include "mapped_object_program.hh"
+#include "../../geometry/fixed_point_object.hh"
 #include "../../screen/display.hh"
 
 #include <cstdint>
@@ -34,7 +34,7 @@ namespace {
  * to show it twice and in two colours, change nothing in it; the speed it wrote at its end is
  * left out.
  */
-class textured_objects final : public vollmer_program {
+class textured_objects final : public mapped_object_program {
 public:
     textured_objects();
 
@@ -63,8 +63,8 @@ textured_objects::textured_objects() {
 }
 
 void textured_objects::pass(std::span <std::uint8_t> page, int angle, std::uint32_t) {
-    rotate_vollmer_object(object(), turn(angle));
-    project_vollmer_object(object(), {});
+    rotate_fixed_point_object(object(), turn(angle));
+    project_fixed_point_object(object(), {});
     draw(page, {});
 }
 

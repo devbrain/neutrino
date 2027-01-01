@@ -17,7 +17,7 @@ namespace demoscene {
 namespace {
 
 // The palette oldskewlish's x86 framework sets in SetVGAMode: its own, not the BIOS's
-constexpr std::array <neutrino::color, 256> oldskewlish_palette{{
+constexpr std::array <neutrino::color, 256> framework_palette{{
     {0x00, 0x00, 0x00}, {0x00, 0x02, 0xaa}, {0x14, 0xaa, 0x00}, {0x00, 0xaa, 0xaa}, {0xaa, 0x00, 0x03},
     {0xaa, 0x00, 0xaa}, {0xaa, 0x55, 0x00}, {0xaa, 0xaa, 0xaa}, {0x55, 0x55, 0x55}, {0x55, 0x55, 0xff},
     {0x55, 0xff, 0x55}, {0x55, 0xff, 0xff}, {0xff, 0x55, 0x55}, {0xfd, 0x55, 0xff}, {0xff, 0xff, 0x55},
@@ -78,10 +78,10 @@ neutrino::palette start(start_palette p) {
         return neutrino::vga_palette();
     case start_palette::black:
         return std::move(neutrino::palette_builder(256)).build();
-    case start_palette::oldskewlish: {
+    case start_palette::framework: {
         neutrino::palette_builder b(256);
-        for (std::size_t i = 0; i < oldskewlish_palette.size(); ++i) {
-            b.set(static_cast <int>(i), oldskewlish_palette[i]);
+        for (std::size_t i = 0; i < framework_palette.size(); ++i) {
+            b.set(static_cast <int>(i), framework_palette[i]);
         }
         return std::move(b).build();
     }

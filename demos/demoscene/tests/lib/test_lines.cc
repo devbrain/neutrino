@@ -1,11 +1,14 @@
 //
 // The ports' four line rules: RETRO's walk, u_vga's wrapped line, oldskewlish's Zingl line and
-// David Dahl's line, against what the originals drew.
+// David Dahl's line, and RETRO's line on its screen, against what the originals drew.
 //
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -42,18 +45,18 @@ pixels wrapped(neutrino::point a, neutrino::point b) {
 }
 
 /// The pixels of oldskewlish's line from @p a to @p b.
-pixels zingl(neutrino::point a, neutrino::point b) {
+pixels bresenham(neutrino::point a, neutrino::point b) {
     pixels found;
-    for (const auto p : demoscene::zingl_line_pixels(a, b)) {
+    for (const auto p : demoscene::bresenham_line_pixels(a, b)) {
         found.emplace_back(p.x(), p.y());
     }
     return found;
 }
 
 /// The pixels of David Dahl's line from @p a to @p b.
-pixels dahl(neutrino::point a, neutrino::point b) {
+pixels accumulator(neutrino::point a, neutrino::point b) {
     pixels found;
-    for (const auto p : demoscene::dahl_line_pixels(a, b)) {
+    for (const auto p : demoscene::accumulator_line_pixels(a, b)) {
         found.emplace_back(p.x(), p.y());
     }
     return found;
@@ -101,19 +104,48 @@ TEST_SUITE("demoscene::lib::lines") {
     }
 
     TEST_CASE("oldskewlish's line is Zingl's, stepping either axis on a tie") {
-        CHECK(zingl({0, 0}, {4, 2}) == pixels{{0, 0}, {1, 1}, {2, 1}, {3, 2}, {4, 2}});
-        CHECK(zingl({0, 0}, {2, 4}) == pixels{{0, 0}, {1, 1}, {1, 2}, {2, 3}, {2, 4}});
-        CHECK(zingl({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
-        CHECK(zingl({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 1}, {4, 1}, {5, 1}});
-        CHECK(zingl({5, 5}, {5, 5}) == pixels{{5, 5}});
+        CHECK(bresenham({0, 0}, {4, 2}) == pixels{{0, 0}, {1, 1}, {2, 1}, {3, 2}, {4, 2}});
+        CHECK(bresenham({0, 0}, {2, 4}) == pixels{{0, 0}, {1, 1}, {1, 2}, {2, 3}, {2, 4}});
+        CHECK(bresenham({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
+        CHECK(bresenham({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 1}, {4, 1}, {5, 1}});
+        CHECK(bresenham({5, 5}, {5, 5}) == pixels{{5, 5}});
     }
 
     TEST_CASE("Dahl's line moves an axis where its sum passes the longer length, the shorter one late") {
-        CHECK(dahl({0, 0}, {4, 2}) == pixels{{0, 0}, {1, 0}, {2, 1}, {3, 1}, {4, 2}});
-        CHECK(dahl({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 1}});
-        CHECK(dahl({0, 0}, {0, 3}) == pixels{{0, 0}, {0, 1}, {0, 2}, {0, 3}});
-        CHECK(dahl({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
-        CHECK(dahl({2, 0}, {0, 5}) == pixels{{2, 0}, {2, 1}, {1, 2}, {1, 3}, {1, 4}, {0, 5}});
-        CHECK(dahl({5, 5}, {5, 5}) == pixels{{5, 5}});
+        CHECK(accumulator({0, 0}, {4, 2}) == pixels{{0, 0}, {1, 0}, {2, 1}, {3, 1}, {4, 2}});
+        CHECK(accumulator({0, 0}, {5, 1}) == pixels{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 1}});
+        CHECK(accumulator({0, 0}, {0, 3}) == pixels{{0, 0}, {0, 1}, {0, 2}, {0, 3}});
+        CHECK(accumulator({3, 3}, {0, 0}) == pixels{{3, 3}, {2, 2}, {1, 1}, {0, 0}});
+        CHECK(accumulator({2, 0}, {0, 5}) == pixels{{2, 0}, {2, 1}, {1, 2}, {1, 3}, {1, 4}, {0, 5}});
+        CHECK(accumulator({5, 5}, {5, 5}) == pixels{{5, 5}});
+    }
+
+    TEST_CASE("RETRO's line on a screen of another size draws the library's pixels on it, and no others") {
+        // lines off the right and the bottom of a 60x10 screen: what the 320x240 one gets there
+        const std::array <std::array <int, 4>, 3> lines{{{55, 2, 64, 5}, {3, 8, 3, 14}, {-2, 0, 70, 9}}};
+        std::vector <std::uint8_t> small(60 * 10, 0);
+        std::vector <std::uint8_t> screen(320 * 240, 0);
+        std::uint8_t color = 1;
+        for (const auto& [x1, y1, x2, y2] : lines) {
+            demoscene::draw_line(small, x1, y1, x2, y2, color, 60, 10);
+            demoscene::draw_line(screen, x1, y1, x2, y2, color);
+            ++color;
+        }
+        int lit = 0;
+        for (std::size_t y = 0; y < 10; ++y) {
+            for (std::size_t x = 0; x < 60; ++x) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(small[y * 60 + x] == screen[y * 320 + x]);
+                lit += small[y * 60 + x] != 0 ? 1 : 0;
+            }
+        }
+        CHECK(lit > 20);
+        CHECK_THROWS_AS(demoscene::draw_line(small, 0, 0, 1, 1, 1, 60, 11), std::invalid_argument);
+        // the library's screen by default: 320x240
+        std::vector <std::uint8_t> short_screen(320 * 239, 0);
+        CHECK_THROWS_AS(demoscene::draw_line(short_screen, 0, 0, 10, 10, 1), std::invalid_argument);
+        CHECK(std::all_of(short_screen.begin(), short_screen.end(), [](std::uint8_t v) { return v == 0; }));
+        CHECK_NOTHROW(demoscene::draw_line(short_screen, 0, 0, 10, 10, 1, 320, 239));
     }
 }

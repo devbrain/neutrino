@@ -1,6 +1,6 @@
 #include "coppers.hh"
 #include "copper_ramps.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/rom_glyphs.hh"
 
 #include <cstddef>
@@ -29,7 +29,7 @@ namespace {
  * 43 and 77, which keep the BIOS's colours; its random numbers start from Turbo Pascal's seed of
  * 0. It waits for a key; Enter ends it, and it starts again.
  */
-class dithered_copper final : public bas_program {
+class dithered_copper final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "row l: 16 + (l - (1 + 2 + ... + n)) + random(2); glyph pixel (j, k): 70 - j - k + random(4)";

@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -49,9 +49,9 @@ private:
 
     std::array <int, 8> m_xp{};
     std::array <int, 8> m_yp{};
-    std::vector <face_depth> m_order = std::vector <face_depth>(bas_cube_faces.size());
+    std::vector <face_depth> m_order = std::vector <face_depth>(cube_faces.size());
     quad_filler m_polygon = quad_filler::clipped();
-    u3d_angles m_angles{};
+    byte_angles m_angles{};
 };
 
 polygoned_cube::polygoned_cube()
@@ -62,7 +62,7 @@ polygoned_cube::polygoned_cube()
 }
 
 void polygoned_cube::fill_face(std::size_t n, std::uint8_t c) {
-    const auto& p = bas_cube_faces[m_order[n].face];
+    const auto& p = cube_faces[m_order[n].face];
     m_polygon.fill(screen().pixels(), {m_xp[p[0]], m_xp[p[1]], m_xp[p[2]], m_xp[p[3]]},
                    {m_yp[p[0]], m_yp[p[1]], m_yp[p[2]], m_yp[p[3]]}, c);
 }
@@ -73,14 +73,14 @@ void polygoned_cube::frame() {
     }
     std::array <int, 8> z{};
     const neutrino::point centre = screen().centre();
-    for (std::size_t n = 0; n < bas_cube_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_cube_points[n], m_angles, threedee_tables());
-        const neutrino::point s = u3d_project(r, dist);
+    for (std::size_t n = 0; n < cube_60_points.size(); ++n) {
+        const euler::vec3i r = rotate_by_tables(cube_60_points[n], m_angles, negated_cosine_tables());
+        const neutrino::point s = perspective_project(r, dist);
         m_xp[n] = centre.x - s.x;
         m_yp[n] = centre.y - s.y;
         z[n] = r.z();
     }
-    m_order = sort_faces(bas_cube_faces, z);
+    m_order = sort_faces(cube_faces, z);
     for (std::size_t n = 3; n < 6; ++n) {
         fill_face(n, static_cast <std::uint8_t>(m_order[n].face + 1));
     }

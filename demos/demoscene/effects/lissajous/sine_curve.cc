@@ -27,7 +27,7 @@ namespace {
  * has a blue of 256, which wraps to 0 in its byte, as it did.
  */
 class sine_curve final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
+    static constexpr int width = window_320x240.size.width;
 
 public:
     sine_curve();
@@ -47,7 +47,7 @@ private:
 };
 
 sine_curve::sine_curve()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     std::uint8_t r = 10;
     std::uint8_t g = 0;
     std::uint8_t b = 0;

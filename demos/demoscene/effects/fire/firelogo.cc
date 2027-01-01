@@ -1,6 +1,6 @@
 #include "fires.hh"
+#include "../../raster/fire_blur.hh"
 #include "../../raster/pixel_passes.hh"
-#include "../../raster/retro_gfx.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
@@ -33,8 +33,8 @@ namespace {
  * colour the picture's letters had, 231.
  */
 class firelogo final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     firelogo();
@@ -61,7 +61,7 @@ private:
 };
 
 firelogo::firelogo()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     const int left = centred(width, static_cast <int>(word.size()) * 8 * dot);
     const int top = 100 + centred(30, 8 * dot);
     // the 8x8 font, each pixel a dot of dot x dot
@@ -73,11 +73,11 @@ firelogo::firelogo()
             }
         }
     });
-    screen().set_palette(0, retro_gradient(24, dac_color(0, 0, 0), dac_color(0, 0, 31)));
-    screen().set_palette(24, retro_gradient(24, dac_color(0, 0, 31), dac_color(63, 0, 0)));
-    screen().set_palette(48, retro_gradient(16, dac_color(63, 0, 0), dac_color(63, 63, 0)));
-    screen().set_palette(64, retro_gradient(64, dac_color(63, 63, 0), dac_color(63, 63, 63)));
-    screen().set_palette(128, retro_gradient(128, dac_color(63, 63, 63), dac_color(63, 63, 63)));
+    screen().set_palette(0, truncated_gradient(24, dac_color(0, 0, 0), dac_color(0, 0, 31)));
+    screen().set_palette(24, truncated_gradient(24, dac_color(0, 0, 31), dac_color(63, 0, 0)));
+    screen().set_palette(48, truncated_gradient(16, dac_color(63, 0, 0), dac_color(63, 63, 0)));
+    screen().set_palette(64, truncated_gradient(64, dac_color(63, 63, 0), dac_color(63, 63, 63)));
+    screen().set_palette(128, truncated_gradient(128, dac_color(63, 63, 63), dac_color(63, 63, 63)));
 }
 
 void firelogo::frame() {
@@ -86,12 +86,12 @@ void firelogo::frame() {
         for (int x = 0; x < width; ++x) {
             const auto offset = static_cast <std::size_t>(y * width + x);
             if (m_logo[offset] > pixels[offset]) {
-                m_fire[offset] = static_cast <std::uint8_t>(retro_below(m_random, m_logo[offset]));
+                m_fire[offset] = static_cast <std::uint8_t>(random_scaled(m_random, m_logo[offset]));
             }
         }
     }
-    retro_gfx::flare_bottom(m_fire, fire_height, fire_chaos, m_random);
-    retro_gfx::mean_blur(m_fire, retro_gfx::blur_8_taps, 3, retro_gfx::blur_edges::wrap);
+    flare_bottom(m_fire, fire_height, fire_chaos, m_random);
+    mean_blur(m_fire, blur_8_taps, 3, blur_edges::wrap);
     // only the top of the flames shows: the fire's rows from the first, moved down by six
     copy_rows(pixels, m_fire, width, fire_height);
 }

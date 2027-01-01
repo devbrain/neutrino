@@ -16,10 +16,10 @@ TEST_SUITE("demoscene::lib::glibc_random") {
         }
         demoscene::glibc_random fives;
         for (const int want : {4, 1, 3, 3, 4, 0, 1, 3, 1, 2, 2, 3}) {
-            CHECK(retro_below(fives, 5) == want);
+            CHECK(random_scaled(fives, 5) == want);
         }
         demoscene::glibc_random unit;
-        CHECK(retro_unit(unit) == doctest::Approx(1804289383.0 / 2147483647.0).epsilon(1e-6));
+        CHECK(random_unit(unit) == doctest::Approx(1804289383.0 / 2147483647.0).epsilon(1e-6));
 #ifdef __GLIBC__
         demoscene::glibc_random ours;
         std::srand(1);
@@ -28,22 +28,25 @@ TEST_SUITE("demoscene::lib::glibc_random") {
             same = ours.rand() == std::rand();
         }
         CHECK(same);
+        CHECK(demoscene::glibc_random::max == RAND_MAX);
 #endif
+        // RAND_MAX of glibc, which RETRO's and oldskewlish's programs divide by
+        CHECK(demoscene::glibc_random::max == 2147483647);
     }
 
     TEST_CASE("oldskewlish's GetIntRandomValue and GetFloatRandomValue from rand(), from seed 1") {
         // rand(): 1804289383, 846930886, 1681692777, 1714636915
         demoscene::glibc_random ints;
-        CHECK(demoscene::oldskewlish_int_random(ints, 0, 9) == 8);       // 1804289383 / 214748364
-        CHECK(demoscene::oldskewlish_int_random(ints, 0, 9) == 3);
-        CHECK(demoscene::oldskewlish_int_random(ints, -5, 5) == 3);      // -5 + 1681692777 / 195225786
-        CHECK(demoscene::oldskewlish_int_random(ints, 7, 7) == 7);
+        CHECK(demoscene::random_between(ints, 0, 9) == 8);       // 1804289383 / 214748364
+        CHECK(demoscene::random_between(ints, 0, 9) == 3);
+        CHECK(demoscene::random_between(ints, -5, 5) == 3);      // -5 + 1681692777 / 195225786
+        CHECK(demoscene::random_between(ints, 7, 7) == 7);
         demoscene::glibc_random floats;
-        CHECK(demoscene::oldskewlish_float_random(floats, -1.0f, 1.0f) ==
+        CHECK(demoscene::random_between(floats, -1.0f, 1.0f) ==
               doctest::Approx(-1.0 + 2.0 * 1804289383.0 / 2147483647.0).epsilon(1e-6));
-        CHECK(demoscene::oldskewlish_float_random(floats, 10.0f, 20.0f) ==
+        CHECK(demoscene::random_between(floats, 10.0f, 20.0f) ==
               doctest::Approx(10.0 + 10.0 * 846930886.0 / 2147483647.0).epsilon(1e-6));
         demoscene::glibc_random below;
-        CHECK(demoscene::retro_below(below, 2.0f) == doctest::Approx(2.0 * 1804289383.0 / 2147483647.0));
+        CHECK(demoscene::random_scaled(below, 2.0f) == doctest::Approx(2.0 * 1804289383.0 / 2147483647.0));
     }
 }

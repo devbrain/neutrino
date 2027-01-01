@@ -1,5 +1,5 @@
 #include "vectorballs.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../runtime/turbo_pascal.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 #include "../../screen/display.hh"
@@ -231,8 +231,8 @@ private:
     int m_logo_width = 0;
     int m_logo_height = 0;
     std::array <std::vector <std::uint8_t>, 2> m_balls;     // red, blue: 11 bitmaps each
-    std::array <dac_color, 256> m_original{};   // origpal, BALLS.PAL
-    std::array <dac_color, 256> m_pal{};        // the palette the fades step
+    dac_palette m_original{};   // origpal, BALLS.PAL
+    dac_palette m_pal{};        // the palette the fades step
     turbo_pascal::random_generator m_random;
 
     part m_part = part::one;

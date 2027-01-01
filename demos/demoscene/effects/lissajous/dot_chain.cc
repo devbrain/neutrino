@@ -1,5 +1,5 @@
 #include "lissajous.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 
 #include <euler/core/types.hh>
@@ -30,7 +30,7 @@ namespace {
  * double's is a hair under, so 49 times it rounds to 25, not 24; the program seeds the random
  * numbers and never asks for one.
  */
-class dot_chain final : public bas_program {
+class dot_chain final : public pascal_program {
 public:
     dot_chain();
 

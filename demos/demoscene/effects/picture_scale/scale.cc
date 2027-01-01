@@ -1,7 +1,7 @@
 #include "picture_scale.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../pictures/bas_pictures.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <euler/math/basic.hh>
 
@@ -48,7 +48,7 @@ constexpr std::array <std::uint8_t, 256> bounce{
  * Port notes: SCALE by Bas van Gaalen, on his unit's scalepic. Each part lasts until a key
  * (Enter) or a wait.
  */
-class scale_program final : public bas_program {
+class scale_program final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "src(x, y) = (round(i·w / Δx), round(j·h / Δy)), Δx = |x₂ - x₁| + 1, mirrored for x₂ < x₁";
@@ -61,7 +61,7 @@ public:
 private:
     retrace_task run() override;
 
-    palette m_picture = dac_palette(bots_picture().palette);
+    palette m_picture = to_dac_colors(bots_picture().palette);
     std::array <std::uint8_t, screen_pixel_count> m_page{};
 };
 

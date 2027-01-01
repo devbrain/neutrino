@@ -1,6 +1,6 @@
 #include "rotozooms.hh"
-#include "../../pictures/kewlaard_picture.hh"
-#include "../../raster/pictures.hh"
+#include "../../pictures/aardvark_picture.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../screen/display.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -69,12 +69,12 @@ private:
 texture_screen::texture_screen()
     : screen_effect(mode_13h),
       m_texture(static_cast <std::size_t>(texture_side * texture_side)) {
-    draw_picture(m_texture, texture_side, 0, 0, kewlaard_picture());    // its top left, the rest cut off
+    draw_picture(m_texture, texture_side, 0, 0, aardvark_picture());    // its top left, the rest cut off
     start();
 }
 
 void texture_screen::start() {
-    new_screen().set_palette(0, dac_palette(kewlaard_picture().palette));
+    new_screen().set_palette(0, to_dac_colors(aardvark_picture().palette));
     m_degree = 0;
     m_direction = 1;
 }

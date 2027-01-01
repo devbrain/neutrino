@@ -1,6 +1,6 @@
 #include "metaballs.hh"
 #include "../../runtime/glibc_random.hh"
-#include "../../screen/oldskewlish_color.hh"
+#include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <euler/coordinates/point2.hh>
@@ -38,8 +38,8 @@ namespace {
  * the highlight, 100, 10 and 1.
  */
 class styled_metaballs final : public screen_effect {
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
 public:
     styled_metaballs();
@@ -72,24 +72,24 @@ private:
 };
 
 styled_metaballs::styled_metaballs()
-    : screen_effect(oldskewlish_x86, frame_start::keep) {
+    : screen_effect(mode_13h_framework, frame_start::keep) {
     for (metaball& m : m_metaballs) {
         m.mass = 150 + m_random.rand() % 450;
-        m.at.x = oldskewlish_int_random(m_random, 0, width);
-        m.at.y = oldskewlish_int_random(m_random, 0, height);
-        m.speed.x() = oldskewlish_float_random(m_random, 0, 2.0f);
-        m.speed.y() = oldskewlish_float_random(m_random, 0, 2.0f);
-        m.shift.x() = oldskewlish_float_random(m_random, 0, euler::constants <float>::pi);
-        m.shift.y() = oldskewlish_float_random(m_random, 0, euler::constants <float>::pi);
-        m.amplitude.x() = width / 2 - oldskewlish_int_random(m_random, 0, 50);
-        m.amplitude.y() = height / 2 - oldskewlish_int_random(m_random, 0, 50);
+        m.at.x = random_between(m_random, 0, width);
+        m.at.y = random_between(m_random, 0, height);
+        m.speed.x() = random_between(m_random, 0.0f, 2.0f);
+        m.speed.y() = random_between(m_random, 0.0f, 2.0f);
+        m.shift.x() = random_between(m_random, 0.0f, euler::constants <float>::pi);
+        m.shift.y() = random_between(m_random, 0.0f, euler::constants <float>::pi);
+        m.amplitude.x() = width / 2 - random_between(m_random, 0, 50);
+        m.amplitude.y() = height / 2 - random_between(m_random, 0, 50);
     }
     init_palette();
 }
 
 void styled_metaballs::init_palette() {
-    screen().set_palette(0, oldskewlish_color::lighting_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
-                                                               {0.8f, 0.8f, 0.9f}, m_shininess));
+    screen().set_palette(0, lit_gradient(0, 255, {0, 0, 0.05f}, {0.8f, 0.2f, 0.8f},
+                                         {0.8f, 0.8f, 0.9f}, m_shininess));
 }
 
 std::string_view styled_metaballs::description() const noexcept {
@@ -123,7 +123,7 @@ std::uint32_t styled_metaballs::potential(const metaball& m, int x, int y) noexc
 
 void styled_metaballs::frame() {
     // MoveMetaballs, its time in seconds as a float, the cosines in double as C has them
-    const float t = static_cast <float>(oldskewlish_milliseconds(time())) * 0.001f;
+    const float t = static_cast <float>(milliseconds_since_start(time())) * 0.001f;
     for (metaball& m : m_metaballs) {
         m.at.x = static_cast <int>(width / 2 +
                                    m.amplitude.x() * std::cos(static_cast <double>(m.speed.x() * t + m.shift.x())));

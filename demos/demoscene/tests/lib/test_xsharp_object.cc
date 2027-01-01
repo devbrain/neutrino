@@ -12,7 +12,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <geometry/fixed_math.hh>
+#include <geometry/fixed16.hh>
 #include <geometry/xsharp_object.hh>
 #include <neutrino/geometry_types.hh>
 
@@ -48,22 +48,22 @@ TEST_SUITE("demoscene::lib::xsharp_object") {
     }
 
     TEST_CASE("DOUBLE_TO_FIXED adds a half and truncates toward 0, so a negative value is not rounded") {
-        CHECK(xsharp_fixed(1.0) == one);
-        CHECK(xsharp_fixed(-1.0) == -one + 1);
-        CHECK(xsharp_fixed(0.5) == one / 2);
-        CHECK(xsharp_fixed(0.1) == 6554);
-        CHECK(xsharp_fixed(-320.0) == -20971519);
-        CHECK(xsharp_fixed(-15000.0) == -983039999);
-        CHECK(xsharp_fixed(15000.0) == 983040000);
+        CHECK(xsharp::to_fixed(1.0) == one);
+        CHECK(xsharp::to_fixed(-1.0) == -one + 1);
+        CHECK(xsharp::to_fixed(0.5) == one / 2);
+        CHECK(xsharp::to_fixed(0.1) == 6554);
+        CHECK(xsharp::to_fixed(-320.0) == -20971519);
+        CHECK(xsharp::to_fixed(-15000.0) == -983039999);
+        CHECK(xsharp::to_fixed(15000.0) == 983040000);
         // as x86 converts: no number, or one past 32 bits, is the lowest
-        CHECK(xsharp_fixed(40000.0) == std::numeric_limits <std::int32_t>::min());
-        CHECK(xsharp_fixed(std::numeric_limits <double>::quiet_NaN()) == std::numeric_limits <std::int32_t>::min());
+        CHECK(xsharp::to_fixed(40000.0) == std::numeric_limits <std::int32_t>::min());
+        CHECK(xsharp::to_fixed(std::numeric_limits <double>::quiet_NaN()) == std::numeric_limits <std::int32_t>::min());
     }
 
     TEST_CASE("the cosines are COSTABLE.INC's, and CosSin reads them in each quadrant") {
         std::vector <std::int32_t> cosines;
         for (int a = 0; a <= 900; ++a) {
-            cosines.push_back(xsharp_cos_sin(a).cos);
+            cosines.push_back(xsharp::cos_sin(a).cos);
         }
         // FNV-1a over COSTABLE.INC's 901 entries, low byte first
         CHECK(hash_of(cosines) == 0xc1b06d3b);
@@ -75,46 +75,46 @@ TEST_SUITE("demoscene::lib::xsharp_object") {
                  {1200, cosines[300], -cosines[600]}, {2100, -cosines[600], -cosines[300]},
                  {3000, -cosines[300], cosines[600]}}) {
             CAPTURE(angle);
-            const fixed_angle a = xsharp_cos_sin(angle);
+            const fixed_angle a = xsharp::cos_sin(angle);
             CHECK(a.sin == sine);
             CHECK(a.cos == cosine);
         }
     }
 
     TEST_CASE("XformVec and ConcatXforms sum rounded products and add the translation") {
-        const xsharp_transform m{{{one / 2, 0, 0, 3 * one}, {0, one, 0, 0}, {0, 0, -one, -300 * one}}};
-        CHECK(xsharp_transform_point(m, {1, 2 * one, one}) == fixed_vector{1 + 3 * one, 2 * one, -301 * one});
-        CHECK(xsharp_transform_point(xsharp_identity, {5, -7, 9}) == fixed_vector{5, -7, 9});
-        const xsharp_transform twice = xsharp_concat(m, m);
+        const xsharp::transform m{{{one / 2, 0, 0, 3 * one}, {0, one, 0, 0}, {0, 0, -one, -300 * one}}};
+        CHECK(xsharp::transform_point(m, {1, 2 * one, one}) == fixed_vector{1 + 3 * one, 2 * one, -301 * one});
+        CHECK(xsharp::transform_point(xsharp::identity, {5, -7, 9}) == fixed_vector{5, -7, 9});
+        const xsharp::transform twice = xsharp::concat(m, m);
         CHECK(twice[0][0] == one / 4);
         CHECK(twice[0][3] == 3 * one / 2 + 3 * one);
         CHECK(twice[2][2] == one);
         CHECK(twice[2][3] == 300 * one - 300 * one);
-        CHECK(xsharp_concat(xsharp_identity, m) == m);
+        CHECK(xsharp::concat(xsharp::identity, m) == m);
     }
 
     TEST_CASE("AppendRotationX, Y and Z turn the rows they change, the translation kept") {
-        xsharp_transform x = xsharp_identity;
+        xsharp::transform x = xsharp::identity;
         x[1][3] = 7;
-        xsharp_rotate_x(x, 900);
-        CHECK(x == xsharp_transform{{{one, 0, 0, 0}, {0, 0, -one, 7}, {0, one, 0, 0}}});
-        xsharp_transform y = xsharp_identity;
-        xsharp_rotate_y(y, 900);
-        CHECK(y == xsharp_transform{{{0, 0, one, 0}, {0, one, 0, 0}, {-one, 0, 0, 0}}});
-        xsharp_transform z = xsharp_identity;
-        xsharp_rotate_z(z, 900);
-        CHECK(z == xsharp_transform{{{0, -one, 0, 0}, {one, 0, 0, 0}, {0, 0, one, 0}}});
+        xsharp::rotate_x(x, 900);
+        CHECK(x == xsharp::transform{{{one, 0, 0, 0}, {0, 0, -one, 7}, {0, one, 0, 0}}});
+        xsharp::transform y = xsharp::identity;
+        xsharp::rotate_y(y, 900);
+        CHECK(y == xsharp::transform{{{0, 0, one, 0}, {0, one, 0, 0}, {-one, 0, 0, 0}}});
+        xsharp::transform z = xsharp::identity;
+        xsharp::rotate_z(z, 900);
+        CHECK(z == xsharp::transform{{{0, -one, 0, 0}, {one, 0, 0, 0}, {0, 0, one, 0}}});
         // a degree: the products rounded
-        xsharp_transform small = xsharp_identity;
-        xsharp_rotate_y(small, 10);
-        const fixed_angle a = xsharp_cos_sin(10);
+        xsharp::transform small = xsharp::identity;
+        xsharp::rotate_y(small, 10);
+        const fixed_angle a = xsharp::cos_sin(10);
         CHECK(small[0][0] == a.cos);
         CHECK(small[0][2] == a.sin);
         CHECK(small[2][0] == -a.sin);
     }
 
     TEST_CASE("GENBALL's ball for 25 and 6 is BALVERT0.INC's") {
-        const xsharp_mesh ball = xsharp_ball(25, 6);
+        const xsharp::mesh ball = xsharp::ball(25, 6);
         REQUIRE(ball.vertices.size() == 134);
         REQUIRE(ball.faces.size() == 72);
         CHECK(ball.real_vertices == 64);
@@ -123,7 +123,7 @@ TEST_SUITE("demoscene::lib::xsharp_object") {
             coordinates.insert(coordinates.end(), {v.x, v.y, v.z});
         }
         std::vector <std::int32_t> faces;
-        for (const xsharp_face& f : ball.faces) {
+        for (const xsharp::face& f : ball.faces) {
             faces.push_back(f.normal_end);
             for (int k = 0; k < f.corners; ++k) {
                 faces.push_back(f.corner[static_cast <std::size_t>(k)]);
@@ -143,11 +143,11 @@ TEST_SUITE("demoscene::lib::xsharp_object") {
     }
 
     TEST_CASE("an object's vertices are transformed into view space and the projected ones shown") {
-        xsharp_object o;
+        xsharp::object o;
         o.mesh.vertices = {{25 * one, 10 * one, 0}, {0, 0, 0}, {-7 * one - 123, 3 * one, 220 * one}, {0, 0, one}};
         o.mesh.real_vertices = 3;
         o.to_world[2][3] = -300 * one;
-        transform_and_project_xsharp_object(o, xsharp_identity);
+        xsharp::transform_and_project(o, xsharp::identity);
         REQUIRE(o.in_view.size() == 4);
         REQUIRE(o.on_screen.size() == 3);
         CHECK(o.in_view[3] == fixed_vector{0, 0, -299 * one});
@@ -157,33 +157,33 @@ TEST_SUITE("demoscene::lib::xsharp_object") {
         CHECK(o.on_screen[2] == neutrino::point{132, 108});
         // the world-to-view transform applied after the object's to-world: the world moved 100
         // nearer
-        xsharp_transform nearer = xsharp_identity;
+        xsharp::transform nearer = xsharp::identity;
         nearer[2][3] = 100 * one;
-        transform_and_project_xsharp_object(o, nearer);
+        xsharp::transform_and_project(o, nearer);
         CHECK(o.to_view[2][3] == -200 * one);
         CHECK(o.on_screen[1] == neutrino::point{160, 120});
         // a vertex at the eye
         o.mesh.vertices[0] = {one, 0, 300 * one};
-        CHECK_THROWS_AS(transform_and_project_xsharp_object(o, xsharp_identity), std::domain_error);
+        CHECK_THROWS_AS(xsharp::transform_and_project(o, xsharp::identity), std::domain_error);
         // more vertices projected than there are
         o.mesh.real_vertices = 5;
-        CHECK_THROWS_AS(transform_and_project_xsharp_object(o, xsharp_identity), std::invalid_argument);
+        CHECK_THROWS_AS(xsharp::transform_and_project(o, xsharp::identity), std::invalid_argument);
     }
 
     TEST_CASE("a spotlight's direction is made length 1, taken into view space and reversed") {
         // DEMO1's spot 0: each of (−1, −1, −1) over √3 is −0.57735 · 65536 + 0.5, −37836 toward 0
-        const fixed_vector rays{xsharp_fixed(-1), xsharp_fixed(-1), xsharp_fixed(-1)};
-        CHECK(xsharp_spot_direction(rays, xsharp_identity) == fixed_vector{37836, 37836, 37836});
+        const fixed_vector rays{xsharp::to_fixed(-1), xsharp::to_fixed(-1), xsharp::to_fixed(-1)};
+        CHECK(xsharp::spot_direction(rays, xsharp::identity) == fixed_vector{37836, 37836, 37836});
         // along x, then the view moved 5 along z: the translation is added before the reversal
-        xsharp_transform moved = xsharp_identity;
+        xsharp::transform moved = xsharp::identity;
         moved[2][3] = 5 * one;
-        CHECK(xsharp_spot_direction({3 * one, 0, 0}, moved) == fixed_vector{-one, 0, -5 * one});
-        CHECK_THROWS_AS((void) xsharp_spot_direction({0, 0, 0}, xsharp_identity), std::invalid_argument);
+        CHECK(xsharp::spot_direction({3 * one, 0, 0}, moved) == fixed_vector{-one, 0, -5 * one});
+        CHECK_THROWS_AS((void) xsharp::spot_direction({0, 0, 0}, xsharp::identity), std::invalid_argument);
     }
 
     TEST_CASE("a ball needs a radius and two bands at least") {
-        CHECK(xsharp_ball(25, 2).faces.size() == 8);
-        CHECK_THROWS_AS((void) xsharp_ball(25, 1), std::invalid_argument);
-        CHECK_THROWS_AS((void) xsharp_ball(0, 6), std::invalid_argument);
+        CHECK(xsharp::ball(25, 2).faces.size() == 8);
+        CHECK_THROWS_AS((void) xsharp::ball(25, 1), std::invalid_argument);
+        CHECK_THROWS_AS((void) xsharp::ball(0, 6), std::invalid_argument);
     }
 }

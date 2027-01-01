@@ -1,6 +1,6 @@
 #include "picture_scale.hh"
-#include "../../pictures/bas_logo.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/explorer_logo_small.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 
 #include <cstddef>
@@ -23,7 +23,7 @@ namespace {
  * Port notes: EFFECT5 by Bas van Gaalen ("Bitmap effect, no5, Scaling (SLOW!)"). Built for the
  * 80x87 ({$N+}), it rounds a pixel that lands on a half to the even neighbour.
  */
-class logo_scaling final : public bas_program {
+class logo_scaling final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "screen(x, y) = logo(round(x·102 / 2n), round(y·31 / n)), n = 1..100";
@@ -42,7 +42,7 @@ void logo_scaling::scale(std::uint16_t width, std::uint16_t height, std::uint16_
     namespace tp = turbo_pascal;
     const tp::real step_x = tp::fpu_quotient(logo_width, width);
     const tp::real step_y = tp::fpu_quotient(logo_height, height);
-    const auto& logo = bas_logo::pixels();
+    const auto& logo = explorer_logo_small::pixels();
     const auto pixels = screen().pixels();
     for (std::uint16_t x = 0; x < width; ++x) {
         const std::int64_t column = tp::fpu_rounded_product(x, step_x);
@@ -55,9 +55,9 @@ void logo_scaling::scale(std::uint16_t width, std::uint16_t height, std::uint16_
 
 retrace_task logo_scaling::run() {
     set_mode_13h();
-    set_palette(bas_logo::palette());
+    set_palette(explorer_logo_small::palette());
     for (std::uint16_t x = 1; x <= 100; ++x) {
-        scale(static_cast <std::uint16_t>(2 * x), x, bas_logo::width, 31);
+        scale(static_cast <std::uint16_t>(2 * x), x, explorer_logo_small::width, 31);
         co_await wait_retrace();
     }
     while (!key_pressed()) {

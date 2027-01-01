@@ -1,7 +1,7 @@
 #include "stretchers.hh"
-#include "../../pictures/bas_pictures.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
 #include "../../raster/scroll.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cstddef>
@@ -27,7 +27,7 @@ namespace {
  * Port notes: STRETCH by Bas van Gaalen, with the logo of EXPLORER.INC. Its indices are words, the
  * table's 64 entries taking their low bits.
  */
-class explorer_stretch final : public bas_program {
+class explorer_stretch final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "row y at Σ diffsin[(y' + i + j) mod 64] for y' ≤ y, column x down by diffsin[(i + j + x) mod 64]";
@@ -53,7 +53,7 @@ retrace_task explorer_stretch::run() {
     set_mode_13h();
     screen().set_max_scan_line(3);
     const picture& logo = explorer_logo();
-    set_palette(dac_palette(logo.palette));
+    set_palette(to_dac_colors(logo.palette));
     clear(m_page);
     std::uint16_t phase1 = 0;
     std::uint16_t phase2 = 40;

@@ -1,5 +1,5 @@
 #include "julias.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <algorithm>
 #include <array>
@@ -29,7 +29,7 @@ namespace {
  * six take 27 seconds; its sums are long doubles and its stored values doubles, as on the 80x87.
  * Enter ends the playback, and the program starts again.
  */
-class julia_zoom final : public bas_program {
+class julia_zoom final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "z ← z² + (0.3 - 0.5i), z₀ = x + iy on [-2 - k/2, 2 + k/2]², k = -3 .. 2, colour = escape step";

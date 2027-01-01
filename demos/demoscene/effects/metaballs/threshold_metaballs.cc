@@ -28,8 +28,8 @@ namespace {
  * random numbers from seed 1 put them, where the library seeded with the time.
  */
 class threshold_metaballs final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     threshold_metaballs();
@@ -57,14 +57,14 @@ private:
 };
 
 threshold_metaballs::threshold_metaballs()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     screen().set_palette_color(255, neutrino::color(255, 255, 255));
     for (ball& b : m_balls) {
-        b.at.x = static_cast <float>(retro_below(m_random, width));
-        b.at.y = static_cast <float>(retro_below(m_random, height));
-        b.velocity.x() = retro_below(m_random, 2.0f);
-        b.velocity.y() = retro_below(m_random, 2.0f);
-        b.radius = static_cast <float>(retro_below(m_random, 10) + 10);
+        b.at.x = static_cast <float>(random_scaled(m_random, width));
+        b.at.y = static_cast <float>(random_scaled(m_random, height));
+        b.velocity.x() = random_scaled(m_random, 2.0f);
+        b.velocity.y() = random_scaled(m_random, 2.0f);
+        b.radius = static_cast <float>(random_scaled(m_random, 10) + 10);
     }
 }
 

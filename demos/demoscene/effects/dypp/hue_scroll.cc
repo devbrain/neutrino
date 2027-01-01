@@ -1,6 +1,6 @@
 #include "dypps.hh"
 #include "../../raster/scroll.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>
@@ -25,7 +25,7 @@ namespace {
  * Port notes: SCR_VGA.PAS by Bas van Gaalen, his "basic VGA scroll". A line's move reads a pixel
  * past its end, the next line's first, which the new column then covers.
  */
-class hue_scroll final : public bas_program {
+class hue_scroll final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pixel (319, 184 + l) = bit b of font[ch][l] · (32 + (i and 31) + l + b), then x ← x - 1";

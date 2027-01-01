@@ -16,6 +16,9 @@ namespace demoscene {
  */
 class glibc_random {
 public:
+    /// RAND_MAX: the largest number rand() gives, 2^31 - 1.
+    static constexpr int max = 2147483647;
+
     glibc_random() noexcept {
         m_r[0] = 1;
         for (std::size_t i = 1; i < 31; ++i) {
@@ -33,7 +36,7 @@ public:
         }
     }
 
-    /// glibc's rand(): 0 to 2^31 - 1.
+    /// glibc's rand(): 0 to max.
     [[nodiscard]] int rand() noexcept {
         const std::size_t front = (m_rear + 28) % 31;      // the word 3 places behind the newest
         m_r[m_rear] = static_cast <std::int32_t>(static_cast <std::uint32_t>(m_r[m_rear]) +
@@ -50,25 +53,25 @@ private:
 
 /// RETRO's RAND: <tt>(float) rand() / RAND_MAX</tt>, 0 to 1. It can be 1: the largest numbers
 /// round up to RAND_MAX as floats.
-[[nodiscard]] inline float retro_unit(glibc_random& g) noexcept {
-    return static_cast <float>(g.rand()) / static_cast <float>(2147483647);
+[[nodiscard]] inline float random_unit(glibc_random& g) noexcept {
+    return static_cast <float>(g.rand()) / static_cast <float>(glibc_random::max);
 }
 /// RETRO's RANDOM(n): <tt>(int) (RAND * n)</tt>, 0 to n, n only when RAND is 1.
-[[nodiscard]] inline int retro_below(glibc_random& g, int n) noexcept {
-    return static_cast <int>(retro_unit(g) * static_cast <float>(n));
+[[nodiscard]] inline int random_scaled(glibc_random& g, int n) noexcept {
+    return static_cast <int>(random_unit(g) * static_cast <float>(n));
 }
 /// RETRO's RANDOMF(n): <tt>(float) (RAND * n)</tt>.
-[[nodiscard]] inline float retro_below(glibc_random& g, float n) noexcept {
-    return retro_unit(g) * n;
+[[nodiscard]] inline float random_scaled(glibc_random& g, float n) noexcept {
+    return random_unit(g) * n;
 }
 
 /// oldskewlish's GetIntRandomValue: min + rand() / (RAND_MAX / (max - min + 1)), in ints.
-[[nodiscard]] inline int oldskewlish_int_random(glibc_random& g, int min, int max) noexcept {
-    return min + g.rand() / (2147483647 / (max - min + 1));
+[[nodiscard]] inline int random_between(glibc_random& g, int min, int max) noexcept {
+    return min + g.rand() / (glibc_random::max / (max - min + 1));
 }
 /// oldskewlish's GetFloatRandomValue: min + rand() / RAND_MAX · (max - min), in floats.
-[[nodiscard]] inline float oldskewlish_float_random(glibc_random& g, float min, float max) noexcept {
-    return min + (static_cast <float>(g.rand()) / static_cast <float>(2147483647)) * (max - min);
+[[nodiscard]] inline float random_between(glibc_random& g, float min, float max) noexcept {
+    return min + (static_cast <float>(g.rand()) / static_cast <float>(glibc_random::max)) * (max - min);
 }
 
 } // namespace demoscene

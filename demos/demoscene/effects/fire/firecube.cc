@@ -1,7 +1,7 @@
 #include "fires.hh"
 #include "cube4_obj.hh"
-#include "../../geometry/retro_model.hh"
-#include "../../raster/retro_gfx.hh"
+#include "../../geometry/obj_model.hh"
+#include "../../raster/fire_blur.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -41,12 +41,12 @@ private:
     void frame() override;
 
     glibc_random m_random;
-    retro_model m_model = retro_model::load(assets::cube4_obj_data());
-    retro_angles m_angles;
+    obj_model m_model = obj_model::load(assets::cube4_obj_data());
+    radian_angles m_angles;
 };
 
 firecube::firecube()
-    : screen_effect(retro_320x240, frame_start::keep) {
+    : screen_effect(window_320x240, frame_start::keep) {
     // Black to red, red to yellow, yellow to near white; the rest stays black
     for (int i = 0; i < 63; ++i) {
         screen().set_palette_color(i, dac_color(i, 0, 0));
@@ -57,17 +57,17 @@ firecube::firecube()
     for (int i = 127; i < 190; ++i) {
         screen().set_palette_color(i, dac_color(63, 63, i - 127));
     }
-    m_model.c = 80;
-    m_model.cintensity = 100;
+    m_model.base_color = 80;
+    m_model.shade_count = 100;
 }
 
 void firecube::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_angles.advance(deltatime);
     m_model.rotate(m_angles);
     m_model.project(50, screen().centre());
     m_model.render_fire_wireframe(screen().pixels(), m_random);
-    retro_gfx::mean_blur(screen().pixels(), retro_gfx::blur_8_taps, 3, retro_gfx::blur_edges::clamp);
+    mean_blur(screen().pixels(), blur_8_taps, 3, blur_edges::clamp);
 }
 
 } // namespace

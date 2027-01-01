@@ -2,8 +2,8 @@
 
 Status: decided 2027-01-01 (§4: R1, R3, R4, R5 by the user, each as recommended; R2 and R7 with
 R1). The user set the goal "perform the plan" the same day, asking for no questions: the
-catalogue's review pass (§3.2) is done without them, and its changes are listed there. Step 0
-and step 1 are done.
+catalogue's review pass (§3.2) is done without them, and its changes are listed there. Steps 0
+to 2 are done.
 
 ## 0. Goal
 
@@ -217,9 +217,9 @@ library a reader can look up and is the technique: X-Sharp becomes one `xsharp::
 plain names inside; `glibc_random`, `turbo_pascal`, `turbo_pascal_real` stay. Files and classes
 share a name. Enums are `enum class`, snake_case.
 
-### 3.2 The name catalogue (proposed)
+### 3.2 The name catalogue
 
-Libraries:
+Libraries (built in step 2):
 
 | Now | Proposed | What it is |
 |---|---|---|
@@ -263,7 +263,50 @@ Libraries:
 | `pascal_bytes` in `bas_pictures.hh` | `pictures/pascal_constants.hh` | |
 | `raster/pictures.hh` | `raster/draw_picture.hh` | |
 
-Effects (file = class): `paltest` → `fade_and_cycle`, `xfade` → `cross_fade`, `scale` →
+As built in step 2, where the names differ from the table or it left them open:
+
+- `oldskewlish_x86` is `mode_13h_framework`, the display; its start palette is
+  `start_palette::framework`.
+- `retro_gfx`: `draw_point_wrapped` and `draw_line` went to `raster/lines`, with
+  `check_screen_buffer`, which both files use; `draw_fire_line`, `blur_edges`, `blur_tap`,
+  `blur_4_taps`, `blur_8_taps`, `mean_blur` and `flare_bottom` went to `raster/fire_blur`.
+- `oldskewlish_color`: its `palette` is `palette_colors`, `to_color` is `hex_color`, `int_lerp` is
+  `lerp_truncated`, `lighting_gradient` is `lit_gradient`, `trigonometric_gradient` is
+  `cosine_gradient`, `fade_palette_lerp` is `fade_palettes` and `fade_palette_time` is
+  `fade_palettes_over_time`.
+- `retro_color`: `unscaled` is `unscaled_dac_colors`, `optimal_palette` is `median_cut_palette`,
+  `make_optimal_palette` is `make_median_cut_palette`.
+- `u3d`: `u3d_one` is `trig_table_one`, `u3d_eye_distance` is `eye_distance`, the tables are
+  `trig_table`, `trig_tables`, `sine_table_128` and `cosine_table_128`, `wrapped_cos` is
+  `wrapped_cosine`, `u3d_rotate_real` is `rotate_in_reals`, `u3d_project` is
+  `perspective_project`, `u3d_tmap_corner` and `u3d_tmap_project` are `shaded_corner` and
+  `project_shaded_corner`, and `u3d_faces_front` is `faces_front`.
+- Vollmer's engine: `vollmer_point`, `vollmer_face`, `vollmer_view` and `vollmer_cube` are
+  `fixed_point_corner`, `fixed_point_face`, `fixed_point_view` and `fixed_point_cube`;
+  `vollmer_angle` and `vollmer_turn` are `sine_cosine_512ths` and `turn_by_512ths`; the span
+  filler's parts are `span_columns`, `span_fill_params` and `span_shade_table`; the map readers are
+  `read_texture_4096` and `read_environment_128x256`.
+- `bas_tmap_cube_*` is `triangulated_cube_20_*`, `bas_pictures` is `pictures/gfx_fx2_pictures`.
+- X-Sharp's names are in `demoscene::xsharp`, the files still `xsharp_*`; `xsharp_fixed` is
+  `xsharp::to_fixed` and `xsharp_page` is `xsharp::page_size`. A member named as its type is
+  declared with the namespace (`xsharp::mesh mesh`).
+- `float_to_fp16` is `to_fixed16`. The truncating and rounding pair (`to_fixed16`,
+  `xsharp::to_fixed`) is left to step 4, one function per job. X-Sharp's INT_TO_FIXED, local to
+  its polygons, is `int_to_fixed`, so that no argument's type picks between it and
+  `xsharp::to_fixed`.
+- RETRO's colours: the model's `c` is `base_color`, a face's `c` is `added_color`, a
+  `polygon_point`'s `c` is `color` and a `light_point`'s is `base_color`. The fills lost
+  RETRO's abbreviations with the model: `draw_texmap_polygon` is `draw_textured_polygon`,
+  `draw_texmap_envmap_bump_polygon` is `draw_textured_environment_bump_polygon`, and so on.
+  Two are easy to confuse: `draw_textured_shaded_polygon` (RETRO_DrawTexMapGouraudPolygon)
+  looks each texel and its shade up in the shade table, while `draw_gouraud_textured_polygon`,
+  the gallery's own fill after u_vga's gouraudtexture, adds the colour to the texel.
+- `glibc_random::max` is RAND_MAX; the 2^31 - 1 in the seeding is glibc's modulus and stays.
+- `random_between`'s two overloads are picked by the arguments' types, so the callers of the
+  float one that passed ints now pass floats.
+- The test suites are named after their files.
+
+Effects (file = class), proposed: `paltest` → `fade_and_cycle`, `xfade` → `cross_fade`, `scale` →
 `scaled_picture`, `advisory` → `text_mode_plasma`, `laber` → `smeared_rotozoom`,
 `effect4_stretcher` → `accordion_stretch`, `strscr_stretcher` → `wobble_stretch_scroller`,
 `explorer_stretch` → `sine_row_stretch`, `second_reality_wormhole` → `ring_wormhole`,
@@ -322,7 +365,7 @@ a local commit. Ports' hashes never change; own effects' are re-pinned after a l
    bases. Comments only. Done: every program's doc, the README's Technique lines; a second
    review found 15 explanations and 7 formulas untrue of the code, fixed before the commit.
 2. **Library names and homes** (§3.2, libraries): file moves and renames, family by family.
-   Mechanical; the frames prove them.
+   Mechanical; the frames prove them. Done; the names as built are listed under §3.2's table.
 3. **Effect names** (§3.2, effects): files, classes, enums, Pascal abbreviations, dweets.
 4. **One function per job** (§3.4), frame-exact ones first.
 5. **The own effects' clock** (§3.5), modes as enums, magic numbers, dead code.

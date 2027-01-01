@@ -42,8 +42,8 @@ class dwitter_program : public screen_effect {
                   "the dweets divide by zero, as IEEE 754 defines it");
 
 protected:
-    static constexpr int width = oldskewlish_x86.size.width;
-    static constexpr int height = oldskewlish_x86.size.height;
+    static constexpr int width = mode_13h_framework.size.width;
+    static constexpr int height = mode_13h_framework.size.height;
 
     /// Made by the class at @p made_in (effect_base).
     explicit dwitter_program(std::source_location made_in = std::source_location::current());

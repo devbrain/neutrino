@@ -1,5 +1,5 @@
 #include "xsharp_polygons.hh"
-#include "../geometry/fixed_math.hh"
+#include "../geometry/fixed16.hh"
 #include "../runtime/x86_conversion.hh"
 
 #include <algorithm>
@@ -10,12 +10,12 @@
 #include <utility>
 #include <vector>
 
-namespace demoscene {
+namespace demoscene::xsharp {
 
 namespace {
 
-constexpr int width = xsharp_page.width;
-constexpr int height = xsharp_page.height;
+constexpr int width = page_size.width;
+constexpr int height = page_size.height;
 
 void check_page(std::span <const std::uint8_t> page) {
     if (page.size() < static_cast <std::size_t>(width * height)) {
@@ -24,7 +24,7 @@ void check_page(std::span <const std::uint8_t> page) {
 }
 
 // A 16-bit int in 16.16, as INT_TO_FIXED makes it
-[[nodiscard]] std::int32_t to_fixed(int v) noexcept {
+[[nodiscard]] std::int32_t int_to_fixed(int v) noexcept {
     return static_cast <std::int32_t>(static_cast <std::int16_t>(v)) * 65536;
 }
 
@@ -89,7 +89,7 @@ void scan_edge(int x1, int y1, int x2, int y2, bool set_start, bool skip_first, 
 struct textured_polygon {
     std::span <const neutrino::point> corners;
     std::span <const neutrino::point> texture_corners;
-    xsharp_texture texture;
+    xsharp::texture texture;
     int bottom = 0;
 };
 
@@ -129,13 +129,13 @@ bool set_up_edge(edge_scan& edge, int from, const textured_polygon& polygon) {
         }
         edge.remaining = x86_difference16(at(polygon.corners, next).y, at(polygon.corners, from).y);
         if (edge.remaining != 0) {
-            const std::int32_t rows = to_fixed(edge.remaining);
+            const std::int32_t rows = int_to_fixed(edge.remaining);
             edge.end = next;
-            edge.source_x = to_fixed(at(polygon.texture_corners, from).x);
-            edge.source_y = to_fixed(at(polygon.texture_corners, from).y);
-            edge.step_x = fixed_divide(x86_difference(to_fixed(at(polygon.texture_corners, next).x), edge.source_x),
+            edge.source_x = int_to_fixed(at(polygon.texture_corners, from).x);
+            edge.source_y = int_to_fixed(at(polygon.texture_corners, from).y);
+            edge.step_x = fixed_divide(x86_difference(int_to_fixed(at(polygon.texture_corners, next).x), edge.source_x),
                                        rows);
-            edge.step_y = fixed_divide(x86_difference(to_fixed(at(polygon.texture_corners, next).y), edge.source_y),
+            edge.step_y = fixed_divide(x86_difference(int_to_fixed(at(polygon.texture_corners, next).y), edge.source_y),
                                        rows);
             edge.x = at(polygon.corners, from).x;
             int run = x86_difference16(at(polygon.corners, next).x, at(polygon.corners, from).x);
@@ -182,13 +182,13 @@ bool step_edge(edge_scan& edge, const textured_polygon& polygon) {
 
 // ScanOutLine: row @p y from the left edge to before the right one
 void scan_out_line(std::span <std::uint8_t> page, int y, const edge_scan& left, const edge_scan& right,
-                   const xsharp_texture& texture) {
+                   const texture& texture) {
     int x = left.x;
     int end = right.x;
     if (end <= 0 || x >= width || end <= x) {
         return;
     }
-    const std::int32_t across = to_fixed(end - x);
+    const std::int32_t across = int_to_fixed(end - x);
     std::int32_t source_x = left.source_x;
     std::int32_t source_y = left.source_y;
     const std::int32_t step_x = fixed_divide(x86_difference(right.source_x, source_x), across);
@@ -197,7 +197,7 @@ void scan_out_line(std::span <std::uint8_t> page, int y, const edge_scan& left, 
     source_y = x86_sum(source_y, step_y >> 1);
     end = std::min(end, width);
     if (x < 0) {
-        const std::int32_t clipped = to_fixed(-x);
+        const std::int32_t clipped = int_to_fixed(-x);
         source_x = x86_sum(source_x, fixed_multiply_rounded(step_x, clipped));
         source_y = x86_sum(source_y, fixed_multiply_rounded(step_y, clipped));
         x = 0;
@@ -216,9 +216,9 @@ void scan_out_line(std::span <std::uint8_t> page, int y, const edge_scan& left, 
 
 // The light a lit face takes: the ambient light, if it takes it and it is on, and the spotlights
 // on that fall on its front, if it takes them
-[[nodiscard]] xsharp_intensity face_light(const xsharp_object& object, const xsharp_face& face,
-                                          const xsharp_face_paint& paint, const xsharp_lights& lights) {
-    xsharp_intensity light = paint.ambient && lights.ambient_on ? lights.ambient : xsharp_intensity{};
+[[nodiscard]] intensity face_light(const object& object, const face& face,
+                                   const face_paint& paint, const lights& lights) {
+    intensity light = paint.ambient && lights.ambient_on ? lights.ambient : intensity{};
     if (!paint.diffuse) {
         return light;
     }
@@ -226,7 +226,7 @@ void scan_out_line(std::span <std::uint8_t> page, int y, const edge_scan& left, 
     const fixed_vector& start = object.in_view.at(static_cast <std::size_t>(face.corner[0]));
     const fixed_vector normal{x86_difference(end.x, start.x), x86_difference(end.y, start.y),
                               x86_difference(end.z, start.z)};
-    for (const xsharp_spotlight& spot : lights.spots) {
+    for (const spotlight& spot : lights.spots) {
         if (!spot.on) {
             continue;
         }
@@ -244,7 +244,7 @@ void scan_out_line(std::span <std::uint8_t> page, int y, const edge_scan& left, 
 
 } // namespace
 
-void fill_xsharp_rectangle(std::span <std::uint8_t> page, const xsharp_rect& r, std::uint8_t color) {
+void fill_rectangle(std::span <std::uint8_t> page, const rect& r, std::uint8_t color) {
     check_page(page);
     const int left = std::max(r.left, 0);
     const int top = std::max(r.top, 0);
@@ -258,8 +258,8 @@ void fill_xsharp_rectangle(std::span <std::uint8_t> page, const xsharp_rect& r, 
     }
 }
 
-void fill_xsharp_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
-                         std::uint8_t color) {
+void fill_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
+                  std::uint8_t color) {
     check_page(page);
     const auto n = static_cast <int>(corners.size());
     if (n == 0) {
@@ -360,11 +360,11 @@ void fill_xsharp_polygon(std::span <std::uint8_t> page, std::span <const neutrin
     }
 }
 
-void draw_xsharp_textured_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
-                                  std::span <const neutrino::point> texture_corners, const xsharp_texture& texture) {
+void draw_textured_polygon(std::span <std::uint8_t> page, std::span <const neutrino::point> corners,
+                           std::span <const neutrino::point> texture_corners, const texture& texture) {
     check_page(page);
     if (texture_corners.size() < corners.size()) {
-        throw std::invalid_argument("draw_xsharp_textured_polygon: fewer texture corners than corners");
+        throw std::invalid_argument("draw_textured_polygon: fewer texture corners than corners");
     }
     if (corners.size() < 3) {
         return;
@@ -405,20 +405,20 @@ void draw_xsharp_textured_polygon(std::span <std::uint8_t> page, std::span <cons
     }
 }
 
-void draw_xsharp_object(std::span <std::uint8_t> page, const xsharp_object& object,
-                        std::span <const xsharp_face_paint> paints, const xsharp_lights& lights, xsharp_rect& erase) {
+void draw_object(std::span <std::uint8_t> page, const object& object,
+                 std::span <const face_paint> paints, const lights& lights, rect& erase) {
     check_page(page);
-    const std::vector <xsharp_face>& faces = object.mesh.faces;
+    const std::vector <face>& faces = object.mesh.faces;
     if (paints.size() < faces.size()) {
-        throw std::invalid_argument("draw_xsharp_object: " + std::to_string(paints.size()) + " paints for " +
+        throw std::invalid_argument("draw_object: " + std::to_string(paints.size()) + " paints for " +
                                     std::to_string(faces.size()) + " faces");
     }
     for (std::size_t i = 0; i < faces.size(); ++i) {
-        const xsharp_face& face = faces[i];
+        const face& face = faces[i];
         std::array <neutrino::point, 4> corners{};
         const auto n = static_cast <std::size_t>(face.corners);
         if (n < 3 || n > corners.size()) {
-            throw std::invalid_argument("draw_xsharp_object: a face of " + std::to_string(face.corners) + " corners");
+            throw std::invalid_argument("draw_object: a face of " + std::to_string(face.corners) + " corners");
         }
         for (std::size_t j = 0; j < n; ++j) {
             corners[j] = object.on_screen.at(static_cast <std::size_t>(face.corner[j]));
@@ -446,16 +446,16 @@ void draw_xsharp_object(std::span <std::uint8_t> page, const xsharp_object& obje
             }
         }
         const std::span <const neutrino::point> polygon{corners.data(), n};
-        const xsharp_face_paint& paint = paints[i];
+        const face_paint& paint = paints[i];
         if (!paint.ambient && !paint.diffuse && !paint.textured) {
-            fill_xsharp_polygon(page, polygon, paint.color_index);
+            fill_polygon(page, polygon, paint.color_index);
         } else if (paint.textured) {
-            draw_xsharp_textured_polygon(page, polygon, paint.texture_corners, paint.texture);
+            draw_textured_polygon(page, polygon, paint.texture_corners, paint.texture);
         } else {
-            fill_xsharp_polygon(page, polygon, xsharp_color_index(xsharp_lit(paint.color,
-                                                                             face_light(object, face, paint, lights))));
+            fill_polygon(page, polygon, color_index(lit(paint.color,
+                                                        face_light(object, face, paint, lights))));
         }
     }
 }
 
-} // namespace demoscene
+} // namespace demoscene::xsharp

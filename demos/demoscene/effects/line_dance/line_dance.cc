@@ -35,10 +35,11 @@ namespace {
  * screen's centre by t/1.37, t twice the seconds. Each other point then moves to
  * P_i = (P_i + P_{i-1}) / (2 + k/N): about halfway to the point before it, so the chain follows
  * the head like a spring, and the divisor, a little over 2 at the default damping, draws it
- * towards the top left corner, the tail the most. k is 0.8·sin(t/15) plus the damping. The line from each point to the one
- * before is drawn in entry 255 - 190·i/180, the chain fading from head to tail, each pixel keeping
- * the brighter of the line and what is there. Sixty times a second the screen is dimmed, every
- * pixel's index times 220/256, so the lines leave trails, or cleared, and the lines are drawn.
+ * towards the top left corner, the tail the most. k is 0.8·sin(t/15) plus the damping. The line
+ * from each point to the one before is drawn in entry 255 - 190·i/180, the chain fading from head
+ * to tail, each pixel keeping the brighter of the line and what is there. Sixty times a second the
+ * screen is dimmed, every pixel's index times 220/256, so the lines leave trails, or cleared, and
+ * the lines are drawn.
  *
  * The mirrors: the chain and its mirrors across both axes, four copies; those and the chain
  * mirrored across a diagonal, the columns scaled onto the rows, with its half turn about the
@@ -185,7 +186,7 @@ void linedance_effect::draw_frame() {
     WITH_PIXELS(canvas(), px) {
         // A line on the screen, each pixel the brighter of the line and what is there
         auto draw_line = [&px](int x0, int y0, int x1, int y1, std::uint8_t col) {
-            for (const auto p : zingl_line_pixels({x0, y0}, {x1, y1})) {
+            for (const auto p : bresenham_line_pixels({x0, y0}, {x1, y1})) {
                 if (p.x() >= 0 && p.x() < screen_width && p.y() >= 0 && p.y() < screen_height) {
                     std::uint8_t& pixel = px.row(p.y())[static_cast <std::size_t>(p.x())];
                     pixel = euler::max(pixel, col);

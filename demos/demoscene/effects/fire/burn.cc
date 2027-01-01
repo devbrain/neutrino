@@ -1,5 +1,5 @@
 #include "fires.hh"
-#include "../../raster/pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../runtime/turbo_pascal.hh"
 #include "../../screen/display.hh"
 #include "../../screen/screen_effect.hh"
@@ -46,8 +46,8 @@ dac_color hsi_to_rgb(double h, double s, double i) {
 /// MakePal: entries 1 to 109 from black through red and orange by hue, saturation and intensity;
 /// from 110 each the one before with red up 2 and, at an even entry, green and blue up 1, red and
 /// blue to 63 at most and green to 53.
-std::array <dac_color, 256> make_palette() {
-    std::array <dac_color, 256> pal{};
+dac_palette make_palette() {
+    dac_palette pal{};
     for (int i = 1; i <= max_color; ++i) {
         pal[static_cast <std::size_t>(i)] = hsi_to_rgb(4.6 - 1.5 * i / max_color, static_cast <double>(i) / max_color,
                                                        static_cast <double>(i) / max_color);

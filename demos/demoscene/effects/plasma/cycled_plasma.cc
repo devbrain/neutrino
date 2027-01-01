@@ -29,8 +29,8 @@ namespace {
  * Port notes: plasma2.cpp by Johan Gardhage (retro-demoeffects).
  */
 class cycled_plasma final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     cycled_plasma();
@@ -50,7 +50,7 @@ private:
 };
 
 cycled_plasma::cycled_plasma()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     constexpr double pi = euler::constants <double>::pi;
     for (int i = 0; i < 256; ++i) {
         const auto wave = [i](double period) {
@@ -72,7 +72,7 @@ cycled_plasma::cycled_plasma()
 }
 
 void cycled_plasma::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame += deltatime * 200;
     const auto pixels = screen().pixels();
     for (std::size_t i = 0; i < m_plasma.size(); ++i) {

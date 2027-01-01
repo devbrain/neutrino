@@ -1,6 +1,6 @@
 #include "picture_scale.hh"
-#include "../../pictures/bas_logo.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../pictures/explorer_logo_small.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +22,7 @@ namespace {
  * Port notes: EFFECT3 by Bas van Gaalen ("Bitmap effect, no3, Zoom (SLOW!)"). Enter, a key,
  * ends the zoom early.
  */
-class logo_zoom final : public bas_program {
+class logo_zoom final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "screen(x·n + i, y·n + j) = logo(x, y), i, j = 1..n, n = 1..19";
@@ -37,15 +37,15 @@ private:
 
 retrace_task logo_zoom::run() {
     set_mode_13h();
-    set_palette(bas_logo::palette());
-    const auto& picture = bas_logo::pixels();
+    set_palette(explorer_logo_small::palette());
+    const auto& picture = explorer_logo_small::pixels();
     int size_x = 1;
     int size_y = 1;
     do {
         co_await wait_retrace();
-        for (int x = 0; x < bas_logo::width; ++x) {
-            for (int y = 0; y < bas_logo::height; ++y) {
-                const std::uint8_t c = picture[static_cast <std::size_t>(y * bas_logo::width + x)];
+        for (int x = 0; x < explorer_logo_small::width; ++x) {
+            for (int y = 0; y < explorer_logo_small::height; ++y) {
+                const std::uint8_t c = picture[static_cast <std::size_t>(y * explorer_logo_small::width + x)];
                 for (int i = 1; i <= size_x; ++i) {
                     for (int j = 1; j <= size_y; ++j) {
                         screen().draw_point(x * size_x + i, y * size_y + j, c);

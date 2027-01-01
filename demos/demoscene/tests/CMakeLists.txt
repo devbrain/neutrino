@@ -10,34 +10,36 @@ add_executable(neutrino_demoscene_tests
         test_main.cc
         harness.cc
         test_launcher.cc
-        lib/test_bas_logo.cc
-        lib/test_bas_pictures.cc
-        lib/test_bas_program.cc
+        lib/test_aardvark_picture.cc
+        lib/test_byte_angle_3d.cc
         lib/test_canvas_effect.cc
         lib/test_circles.cc
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
+        lib/test_draw_picture.cc
         lib/test_effect_base.cc
-        lib/test_fixed_math.cc
+        lib/test_explorer_logo_small.cc
+        lib/test_fire_blur.cc
+        lib/test_fixed16.cc
+        lib/test_fixed_point_object.cc
+        lib/test_gfx_fx2_pictures.cc
         lib/test_glibc_random.cc
         lib/test_keys.cc
-        lib/test_kewlaard_picture.cc
         lib/test_lines.cc
+        lib/test_mapped_span_filler.cc
+        lib/test_median_cut.cc
+        lib/test_millisecond_timeline.cc
+        lib/test_obj_model.cc
         lib/test_offset_list.cc
-        lib/test_oldskewlish_color.cc
-        lib/test_oldskewlish_gfx.cc
-        lib/test_oldskewlish_timeline.cc
         lib/test_orbit.cc
         lib/test_palette.cc
-        lib/test_pictures.cc
+        lib/test_pascal_constants.cc
+        lib/test_pascal_program.cc
         lib/test_pixel_passes.cc
         lib/test_pixels.cc
+        lib/test_polygon_fills.cc
         lib/test_quad_filler.cc
         lib/test_retrace_clock.cc
-        lib/test_retro_color.cc
-        lib/test_retro_gfx.cc
-        lib/test_retro_model.cc
-        lib/test_retro_poly.cc
         lib/test_rom_glyphs.cc
         lib/test_screen.cc
         lib/test_screen_effect.cc
@@ -47,15 +49,12 @@ add_executable(neutrino_demoscene_tests
         lib/test_spin.cc
         lib/test_surfaces.cc
         lib/test_text_mode_canvas.cc
+        lib/test_texture_maps.cc
         lib/test_themes.cc
         lib/test_turbo_pascal.cc
         lib/test_turbo_pascal_real.cc
-        lib/test_u3d.cc
         lib/test_variants_effect.cc
         lib/test_view3d.cc
-        lib/test_vollmer_maps.cc
-        lib/test_vollmer_object.cc
-        lib/test_vollmer_spans.cc
         lib/test_x86_conversion.cc
         lib/test_xsharp_color.cc
         lib/test_xsharp_object.cc

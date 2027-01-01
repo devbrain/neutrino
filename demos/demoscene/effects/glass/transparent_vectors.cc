@@ -56,9 +56,9 @@ constexpr std::uint16_t no_row_ends = 0xffff;
 /// The palette the program builds: in the background's entries a cell of greys, black at its
 /// corners and brightest along its middle row and column, so that it tiles into a grid; and six
 /// mixes of the three tints laid over entries 0 to 24, all three's left black.
-std::array <dac_color, 256> build_palette() {
+dac_palette build_palette() {
     constexpr int base = 16;                // the greys are 5 and 10 above it
-    std::array <dac_color, 256> pal{};
+    dac_palette pal{};
     const auto grey = [&pal](int index, int level) {
         pal[static_cast <std::size_t>(index)] = dac_color(level, level, level);
     };
@@ -136,7 +136,7 @@ private:
     std::vector <std::uint8_t> m_background;
     std::vector <std::uint8_t> m_work;
     std::array <row_ends, screen_height> m_rows{};
-    std::array <dac_color, 256> m_palette{};
+    dac_palette m_palette{};
     euler::vec3i m_angles{0, 0, 0};
 };
 
@@ -219,7 +219,7 @@ void transparent_vectors::draw_facet(const facet& f) {
                         screen_height / 2 + y * viewer_distance / (z + viewer_distance)};
     }
     for (std::size_t n = 0; n < projected.size(); ++n) {
-        for (const auto p : dahl_line_pixels(projected[n], projected[(n + 1) % projected.size()])) {
+        for (const auto p : accumulator_line_pixels(projected[n], projected[(n + 1) % projected.size()])) {
             // AddRasterToPoly: x kept to the screen, a row off it left out
             const auto x = static_cast <std::uint16_t>(std::clamp(p.x(), 0, screen_width - 1));
             if (p.y() < 0 || p.y() >= screen_height) {

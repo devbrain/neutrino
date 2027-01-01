@@ -1,6 +1,6 @@
 #include "plasmas.hh"
 #include "../../geometry/sine_table.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../runtime/turbo_pascal_real.hh"
 #include "../../screen/palette.hh"
 
@@ -24,11 +24,11 @@ namespace {
 /// 32 + Trunc(31·Cos(4iπ/128)), in Turbo Pascal's software Reals, whose sines and cosines of the
 /// quarter turns fall short of 1, so each channel peaks at 62 and bottoms at 2, where doubles give
 /// 63 and 1.
-[[nodiscard]] std::array <dac_color, 256> gfxfx2_plasma2_palette() {
+[[nodiscard]] dac_palette gfxfx2_plasma2_palette() {
     namespace tp = turbo_pascal;
     const double pi = tp::software_real(std::numbers::pi);
     const auto level = [](double wave) { return 32 + static_cast <int>(std::trunc(tp::software_product(31, wave))); };
-    std::array <dac_color, 256> entries{};
+    dac_palette entries{};
     for (int i = 0; i < 256; ++i) {
         const double turn = tp::software_product(i, pi);
         entries[static_cast <std::size_t>(i)] = {
@@ -55,7 +55,7 @@ namespace {
  * more, as the program's add carried. P starts the other program, as starting it would: PLASMA2
  * from PLASMA3, PLASMA3 from PLASMA2.
  */
-class checker_plasma final : public bas_program {
+class checker_plasma final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "c(x, y) = stab[(stab[i + y] + x) mod 256] + stab[(stab[j] + y) mod 256], checkered with c + 16";

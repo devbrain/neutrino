@@ -1,7 +1,7 @@
 #include "solids.hh"
+#include "../../geometry/byte_angle_3d.hh"
 #include "../../geometry/depth_sort.hh"
 #include "../../geometry/meshes.hh"
-#include "../../geometry/u3d.hh"
 #include "../../raster/quad_filler.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -44,7 +44,7 @@ private:
     static constexpr int dist = 200;
 
     quad_filler m_polygon = quad_filler::clipped();
-    u3d_angles m_angles{30, 0, 0};
+    byte_angles m_angles{30, 0, 0};
 };
 
 polygoned_l4a::polygoned_l4a()
@@ -53,21 +53,21 @@ polygoned_l4a::polygoned_l4a()
 }
 
 void polygoned_l4a::frame() {
-    const u3d_tables& tables = threedee_tables();
+    const trig_tables& tables = negated_cosine_tables();
     std::array <int, 28> xp{};
     std::array <int, 28> yp{};
     std::array <int, 28> z{};
     const neutrino::point centre = screen().centre();
-    for (std::size_t n = 0; n < bas_l4a_points.size(); ++n) {
-        const euler::vec3i r = u3d_rotate(bas_l4a_points[n], m_angles, tables);
+    for (std::size_t n = 0; n < letters_l4a_points.size(); ++n) {
+        const euler::vec3i r = rotate_by_tables(letters_l4a_points[n], m_angles, tables);
         const euler::vec3i moved{r.x() + tables.cosine[m_angles.x] / 2, r.y() + tables.sine[m_angles.x] / 3, r.z()};
-        const neutrino::point s = u3d_project(moved, dist);
+        const neutrino::point s = perspective_project(moved, dist);
         xp[n] = centre.x - s.x;
         yp[n] = centre.y - s.y;
         z[n] = r.z();
     }
-    for (const face_depth& f : sort_faces(bas_l4a_faces, z)) {
-        const auto& p = bas_l4a_faces[f.face];
+    for (const face_depth& f : sort_faces(letters_l4a_faces, z)) {
+        const auto& p = letters_l4a_faces[f.face];
         m_polygon.fill(screen().pixels(), {xp[p[0]], xp[p[1]], xp[p[2]], xp[p[3]]},
                        {yp[p[0]], yp[p[1]], yp[p[2]], yp[p[3]]}, 1);
     }

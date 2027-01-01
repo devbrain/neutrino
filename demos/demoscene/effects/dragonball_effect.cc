@@ -1,5 +1,5 @@
 #include "../gallery/effects.hh"
-#include "../geometry/fixed_math.hh"
+#include "../geometry/fixed16.hh"
 #include "../geometry/sine_table.hh"
 #include "../raster/lines.hh"
 #include "../runtime/turbo_pascal.hh"
@@ -232,7 +232,7 @@ void dragonball_effect::draw() {
         const spike_end& a = m_ends[2 * c];
         const spike_end& b = m_ends[2 * c + 1];
         const bool behind = a.turned.z > 0;
-        for (const auto p : zingl_line_pixels(a.shown, b.shown)) {
+        for (const auto p : bresenham_line_pixels(a.shown, b.shown)) {
             const auto at = static_cast <std::uint16_t>(p.y() * screen_width + p.x());
             m_page[at] = behind ? static_cast <std::uint8_t>(m_page[at] + 2) : std::uint8_t{2};
         }

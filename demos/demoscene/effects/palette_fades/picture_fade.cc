@@ -1,6 +1,6 @@
 #include "palette_fades.hh"
-#include "../../pictures/bas_pictures.hh"
-#include "../../raster/pictures.hh"
+#include "../../pictures/gfx_fx2_pictures.hh"
+#include "../../raster/draw_picture.hh"
 #include "../../screen/screen_effect.hh"
 
 #include <algorithm>
@@ -28,8 +28,8 @@ namespace {
  * black rows above and below.
  */
 class picture_fade final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     picture_fade();
@@ -57,7 +57,7 @@ private:
 };
 
 picture_fade::picture_fade()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     draw_picture(m_image, width, 0, top, bots_picture());
 }
 
@@ -92,7 +92,7 @@ bool picture_fade::fade_out(int steps, int step) {
 }
 
 void picture_fade::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     std::ranges::copy(m_image, screen().pixels().begin());
     if (m_fadein && m_delay == 0) {
         if (fade_in(fade_in_steps, static_cast <int>(m_step))) {

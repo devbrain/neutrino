@@ -1,5 +1,5 @@
 #include "blinking_stars.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 
 #include <array>
 #include <cstddef>
@@ -35,7 +35,7 @@ constexpr std::array <std::array <std::array <std::uint8_t, 5>, 5>, 2> bitmask{{
  * seeds the random numbers from the time of day, which starts the same here each time, so the
  * first sky is always the same; Enter ends a run, and the next lights a new sky.
  */
-class starry_sky final : public bas_program {
+class starry_sky final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "pixel = mask[phase > 10, x, y] + 30·random(6) + phase, phase 0..20; bands of 10 up, 10 down, 10 black";

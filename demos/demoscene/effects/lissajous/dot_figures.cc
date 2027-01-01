@@ -1,5 +1,5 @@
 #include "lissajous.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/rom_glyphs.hh"
 
 #include <array>
@@ -91,7 +91,7 @@ constexpr std::array <std::array <std::uint8_t, 18>, 7> ramps{{
  * another figure; here the run's time of day starts at 12:00:00.00, so the first figure is always
  * the same, and Enter, which ends a run, rolls the next.
  */
-class dot_figures final : public bas_program {
+class dot_figures final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "P(i) = (s(x + a·i) + 50, s(y + b·i)), a, b random in 1..8, b + 1 if b = a; s a sine of 1000 steps";

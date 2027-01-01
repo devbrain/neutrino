@@ -41,6 +41,9 @@ struct dac_color {
     friend constexpr bool operator==(const dac_color&, const dac_color&) noexcept = default;
 };
 
+/// The 256 entries of a DAC.
+using dac_palette = std::array <dac_color, 256>;
+
 /// The DAC entry read back from @p c: its components' top 6 bits, from_vga6() undone. On either
 /// scale it is the dac_color an entry was set from, so a program reads back what it wrote, as it
 /// read the DAC.
@@ -50,9 +53,9 @@ struct dac_color {
 
 /// A picture's 256 colours as DAC entries, to_dac_color() of each, as a program shifted a
 /// picture's palette down to the DAC's 6 bits.
-[[nodiscard]] constexpr std::array <dac_color, 256> dac_palette(
+[[nodiscard]] constexpr dac_palette to_dac_colors(
     const std::array <neutrino::color, 256>& colors) noexcept {
-    std::array <dac_color, 256> entries{};
+    dac_palette entries{};
     for (std::size_t i = 0; i < entries.size(); ++i) {
         entries[i] = to_dac_color(colors[i]);
     }
@@ -69,7 +72,7 @@ enum class dac_scale : std::uint8_t {
 enum class start_palette : std::uint8_t {
     bios,                                   ///< the VGA BIOS's for mode 13h, neutrino::vga_palette()
     black,                                  ///< every entry black
-    oldskewlish,                            ///< the one oldskewlish's x86 framework sets in SetVGAMode
+    framework,                              ///< the one oldskewlish's x86 framework sets in SetVGAMode
 };
 
 /// How a screen fills the viewport it is shown in.
@@ -137,17 +140,17 @@ inline constexpr display vga_640x480{
 
 /// Johan Gardhage's RETRO library: 320x240 at 4:3 on a 60 Hz display, all black until the
 /// program sets its colours.
-inline constexpr display retro_320x240{
+inline constexpr display window_320x240{
     {320, 240}, {320, 240}, 240, 0, 60, start_palette::black, dac_scale::shifted, screen_fit::aspect_4_3};
 
 /// Pierre-Jean Turpeau's x86 framework (oldskewlish x86/x.h): mode 13h under MS-DOS, as mode_13h
 /// scans it out, with the palette its SetVGAMode sets.
-inline constexpr display oldskewlish_x86{
-    screen_size, screen_size, 400, 1, 70, start_palette::oldskewlish, dac_scale::vga, screen_fit::stretch};
+inline constexpr display mode_13h_framework{
+    screen_size, screen_size, 400, 1, 70, start_palette::framework, dac_scale::vga, screen_fit::stretch};
 
 /// Pierre-Jean Turpeau's older x framework (oldskewlish x/x.h): 320x200 in an SDL window, a
 /// display's 60 frames a second, the same palette as the x86 framework's.
-inline constexpr display oldskewlish_x{
-    screen_size, screen_size, 200, 0, 60, start_palette::oldskewlish, dac_scale::vga, screen_fit::stretch};
+inline constexpr display window_320x200{
+    screen_size, screen_size, 200, 0, 60, start_palette::framework, dac_scale::vga, screen_fit::stretch};
 
 } // namespace demoscene

@@ -1,5 +1,6 @@
 #include "particles.hh"
-#include "../../raster/retro_gfx.hh"
+#include "../../raster/fire_blur.hh"
+#include "../../raster/lines.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -36,8 +37,8 @@ namespace {
  * RANDOM(240) = 240, is not put.
  */
 class exploding_particles final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     exploding_particles();
@@ -69,7 +70,7 @@ private:
 };
 
 exploding_particles::exploding_particles()
-    : screen_effect(retro_320x240, frame_start::keep) {
+    : screen_effect(window_320x240, frame_start::keep) {
     for (int i = 0; i < 64; ++i) {
         screen().set_palette_color(i, dac_color(i, 0, 0));
     }
@@ -82,14 +83,14 @@ exploding_particles::exploding_particles()
 }
 
 void exploding_particles::create_explosion() {
-    const int x = retro_below(m_random, width);
-    const int y = retro_below(m_random, height);
+    const int x = random_scaled(m_random, width);
+    const int y = random_scaled(m_random, height);
     for (particle& p : m_particles) {
         p.position.x = static_cast <float>(x);
         p.position.y = static_cast <float>(y);
-        p.direction.x() = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
-        p.direction.y() = static_cast <float>(static_cast <double>(retro_below(m_random, 5.0f)) - 1.5);
-        const float dist = retro_below(m_random, 5.0f);
+        p.direction.x() = static_cast <float>(static_cast <double>(random_scaled(m_random, 5.0f)) - 1.5);
+        p.direction.y() = static_cast <float>(static_cast <double>(random_scaled(m_random, 5.0f)) - 1.5);
+        const float dist = random_scaled(m_random, 5.0f);
         float len = euler::length(p.direction);
         len = len == 0.0f ? 0.0f : static_cast <float>(1.0 / static_cast <double>(len));
         p.direction *= len * dist;
@@ -101,8 +102,8 @@ void exploding_particles::draw_particles() {
     const auto fb = screen().pixels();
     for (particle& p : m_particles) {
         // RETRO's put pixel: an explosion at x = 320 starts on the next row's first pixel
-        retro_gfx::draw_point_wrapped(fb, static_cast <int>(p.position.x), static_cast <int>(p.position.y),
-                                      static_cast <std::uint8_t>(p.col));
+        draw_point_wrapped(fb, static_cast <int>(p.position.x), static_cast <int>(p.position.y),
+                           static_cast <std::uint8_t>(p.col));
         p.position += p.direction;
         if (p.position.y > height - 1) {
             p.position.y = height - 1;
@@ -125,20 +126,20 @@ void exploding_particles::draw_particles() {
             p.direction.y() /= 4;
         }
         if (p.position.y >= 219) {
-            p.col = retro_below(m_random, 128) + 128;
+            p.col = random_scaled(m_random, 128) + 128;
         }
     }
 }
 
 void exploding_particles::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_frame_counter += deltatime * 10;
     const auto tenths = static_cast <int>(m_frame_counter);
     if (tenths % 15 == 0) {
         create_explosion();
     }
     draw_particles();
-    retro_gfx::mean_blur(screen().pixels(), retro_gfx::blur_4_taps, 3, retro_gfx::blur_edges::clamp);
+    mean_blur(screen().pixels(), blur_4_taps, 3, blur_edges::clamp);
 }
 
 } // namespace

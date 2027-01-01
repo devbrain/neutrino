@@ -1,6 +1,6 @@
 #include "texture_cubes.hh"
 #include "cube_obj.hh"
-#include "../../geometry/retro_model.hh"
+#include "../../geometry/obj_model.hh"
 #include "../../geometry/sine_table.hh"
 #include "../../screen/screen_effect.hh"
 
@@ -50,13 +50,13 @@ private:
 
     std::array <float, sine_values> m_sin{};
     std::array <std::uint8_t, texture_width * texture_height> m_image{};
-    retro_model m_model = retro_model::load(assets::cube_obj_data());
+    obj_model m_model = obj_model::load(assets::cube_obj_data());
     float m_framecounter = 0;
-    retro_angles m_angles;
+    radian_angles m_angles;
 };
 
 plasmacube::plasmacube()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     std::uint8_t r = 0;
     std::uint8_t g = 0;
     std::uint8_t b = 0;
@@ -94,7 +94,7 @@ plasmacube::plasmacube()
 }
 
 void plasmacube::frame() {
-    const double deltatime = retro_deltatime(time());
+    const double deltatime = seconds_since_last_frame(time());
     m_framecounter = static_cast <float>(static_cast <double>(m_framecounter) + deltatime * 200);
     // WRAP: the counter as an unsigned integer, round the plasma's frames
     const auto f = static_cast <std::size_t>(static_cast <unsigned>(m_framecounter) % plasma_frames);

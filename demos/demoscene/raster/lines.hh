@@ -1,16 +1,19 @@
 #pragma once
 
+#include "../screen/display.hh"
+
 #include <neutrino/geometry_types.hh>
 
 #include <euler/dda/dda_traits.hh>
 
 #include <cstdint>
+#include <span>
 
 /**
  * The four line rules the ports draw by, each the pixels or offsets of one line as an iterator
- * with euler's interface: `for (auto p : ..._pixels(a, b))`, ended by euler::dda::dda_sentinel. The
- * rules disagree with one another and with euler's own line on most lines, so each port keeps
- * its own.
+ * with euler's interface: `for (auto p : ..._pixels(a, b))`, ended by euler::dda::dda_sentinel.
+ * The rules disagree with one another and with euler's own line on most lines, so each port keeps
+ * its own. After them, RETRO's pixel and line, drawn on its 320x240 screen.
  */
 namespace demoscene {
 
@@ -110,12 +113,13 @@ struct wrapped_line_range {
  *        both ends included, stepping either axis where twice the error term reaches its
  *        length, ties included.
  */
-class zingl_line_iterator : public euler::dda::dda_iterator_base <zingl_line_iterator, euler::dda::pixel <int>, int> {
+class bresenham_line_iterator
+    : public euler::dda::dda_iterator_base <bresenham_line_iterator, euler::dda::pixel <int>, int> {
 public:
-    zingl_line_iterator(neutrino::point a, neutrino::point b) noexcept;
+    bresenham_line_iterator(neutrino::point a, neutrino::point b) noexcept;
 
     [[nodiscard]] euler::dda::pixel <int> operator*() const noexcept { return {{m_x, m_y}}; }
-    zingl_line_iterator& operator++() noexcept;
+    bresenham_line_iterator& operator++() noexcept;
 
 private:
     int m_x;
@@ -129,17 +133,17 @@ private:
     int m_error;
 };
 
-/// The range of zingl_line_iterator.
-struct zingl_line_range {
+/// The range of bresenham_line_iterator.
+struct bresenham_line_range {
     neutrino::point a;
     neutrino::point b;
 
-    [[nodiscard]] zingl_line_iterator begin() const noexcept { return {a, b}; }
+    [[nodiscard]] bresenham_line_iterator begin() const noexcept { return {a, b}; }
     [[nodiscard]] static euler::dda::dda_sentinel end() noexcept { return {}; }
 };
 
 /// oldskewlish's line from @p a to @p b.
-[[nodiscard]] inline zingl_line_range zingl_line_pixels(neutrino::point a, neutrino::point b) noexcept {
+[[nodiscard]] inline bresenham_line_range bresenham_line_pixels(neutrino::point a, neutrino::point b) noexcept {
     return {a, b};
 }
 
@@ -151,12 +155,13 @@ struct zingl_line_range {
  * which it then loses. A step that moves neither axis puts out nothing, so the longer axis
  * waits one step at the start, and the shorter moves later than it does in the other rules.
  */
-class dahl_line_iterator : public euler::dda::dda_iterator_base <dahl_line_iterator, euler::dda::pixel <int>, int> {
+class accumulator_line_iterator
+    : public euler::dda::dda_iterator_base <accumulator_line_iterator, euler::dda::pixel <int>, int> {
 public:
-    dahl_line_iterator(neutrino::point a, neutrino::point b) noexcept;
+    accumulator_line_iterator(neutrino::point a, neutrino::point b) noexcept;
 
     [[nodiscard]] euler::dda::pixel <int> operator*() const noexcept { return {{m_x, m_y}}; }
-    dahl_line_iterator& operator++() noexcept;
+    accumulator_line_iterator& operator++() noexcept;
 
 private:
     int m_x;
@@ -171,18 +176,39 @@ private:
     int m_steps = 0;                // the steps taken
 };
 
-/// The range of dahl_line_iterator.
-struct dahl_line_range {
+/// The range of accumulator_line_iterator.
+struct accumulator_line_range {
     neutrino::point a;
     neutrino::point b;
 
-    [[nodiscard]] dahl_line_iterator begin() const noexcept { return {a, b}; }
+    [[nodiscard]] accumulator_line_iterator begin() const noexcept { return {a, b}; }
     [[nodiscard]] static euler::dda::dda_sentinel end() noexcept { return {}; }
 };
 
 /// David Dahl's line from @p a to @p b.
-[[nodiscard]] inline dahl_line_range dahl_line_pixels(neutrino::point a, neutrino::point b) noexcept {
+[[nodiscard]] inline accumulator_line_range accumulator_line_pixels(neutrino::point a, neutrino::point b) noexcept {
     return {a, b};
 }
+
+/// @throws std::invalid_argument, naming @p what, where @p buffer holds fewer than
+/// @p buffer_height rows of @p buffer_width pixels, or either is below 0.
+void check_screen_buffer(std::span <const std::uint8_t> buffer, int buffer_width, int buffer_height,
+                         const char* what);
+
+/// RETRO_PutPixel: @p color on RETRO's 320x240 screen at y · 320 + x, so an x off a row's end lands
+/// on the row next to it. Nothing is drawn where y is no row of the 240 or the pixel is outside the
+/// buffer, where the library would read or write outside its arrays.
+void draw_point_wrapped(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color) noexcept;
+
+/// RETRO_DrawLine: a line from (x1, y1) to (x2, y2), both ends drawn, each of its pixels on the
+/// screen in @p color. It steps along its longer axis, the other stepping where an error term,
+/// grown by the shorter's length plus 1 each step, reaches the longer's length plus 1. The
+/// screen is @p buffer_width pixels a row and @p buffer_height rows, the library's by default.
+/// The steps off the screen along the longer axis are not taken, and the arithmetic is in 64
+/// bits, where the library's ints overflow for ends 2^30 apart.
+/// @throws std::invalid_argument for a buffer shorter than such a screen.
+void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
+               int buffer_width = window_320x240.size.width,
+               int buffer_height = window_320x240.size.height);
 
 } // namespace demoscene

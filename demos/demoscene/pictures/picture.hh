@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../raster/pictures.hh"
+#include "../raster/draw_picture.hh"
 
 #include <neutrino/video/color.hh>
 

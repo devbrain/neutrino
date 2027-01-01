@@ -2,11 +2,30 @@
 #include "../screen/display.hh"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <span>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace demoscene {
+
+namespace {
+
+constexpr int width = window_320x240.size.width;      // RETRO's screen
+constexpr int height = window_320x240.size.height;
+
+} // namespace
+
+void check_screen_buffer(std::span <const std::uint8_t> buffer, int buffer_width, int buffer_height,
+                         const char* what) {
+    const auto columns = static_cast <std::size_t>(std::max(buffer_width, 1));
+    if (buffer_width < 0 || buffer_height < 0 || buffer.size() / columns < static_cast <std::size_t>(buffer_height)) {
+        throw std::invalid_argument(std::string(what) + ": a buffer shorter than its screen");
+    }
+}
 
 walk_line_iterator::walk_line_iterator(neutrino::point a, neutrino::point b, int width, int height) noexcept {
     const long long sdx = b.x < a.x ? -1 : 1;
@@ -126,12 +145,12 @@ wrapped_line_iterator& wrapped_line_iterator::operator++() noexcept {
     return *this;
 }
 
-zingl_line_iterator::zingl_line_iterator(neutrino::point a, neutrino::point b) noexcept
+bresenham_line_iterator::bresenham_line_iterator(neutrino::point a, neutrino::point b) noexcept
     : m_x(a.x), m_y(a.y), m_end_x(b.x), m_end_y(b.y), m_dx(std::abs(b.x - a.x)), m_dy(-std::abs(b.y - a.y)),
       m_step_x(a.x < b.x ? 1 : -1), m_step_y(a.y < b.y ? 1 : -1), m_error(m_dx + m_dy) {
 }
 
-zingl_line_iterator& zingl_line_iterator::operator++() noexcept {
+bresenham_line_iterator& bresenham_line_iterator::operator++() noexcept {
     if (m_x == m_end_x && m_y == m_end_y) {
         done_ = true;
         return *this;
@@ -148,12 +167,12 @@ zingl_line_iterator& zingl_line_iterator::operator++() noexcept {
     return *this;
 }
 
-dahl_line_iterator::dahl_line_iterator(neutrino::point a, neutrino::point b) noexcept
+accumulator_line_iterator::accumulator_line_iterator(neutrino::point a, neutrino::point b) noexcept
     : m_x(a.x), m_y(a.y), m_length_x(std::abs(b.x - a.x)), m_length_y(std::abs(b.y - a.y)),
       m_longer(std::max(m_length_x, m_length_y)), m_step_x(a.x < b.x ? 1 : -1), m_step_y(a.y < b.y ? 1 : -1) {
 }
 
-dahl_line_iterator& dahl_line_iterator::operator++() noexcept {
+accumulator_line_iterator& accumulator_line_iterator::operator++() noexcept {
     while (m_steps <= m_longer) {
         ++m_steps;
         m_sum_x += m_length_x;
@@ -175,6 +194,26 @@ dahl_line_iterator& dahl_line_iterator::operator++() noexcept {
     }
     done_ = true;
     return *this;
+}
+
+void draw_point_wrapped(std::span <std::uint8_t> buffer, int x, int y, std::uint8_t color) noexcept {
+    if (y < 0 || y >= height) {
+        return;
+    }
+    const long long at = static_cast <long long>(y) * width + x;
+    if (at >= 0 && static_cast <unsigned long long>(at) < buffer.size()) {
+        buffer[static_cast <std::size_t>(at)] = color;
+    }
+}
+
+void draw_line(std::span <std::uint8_t> buffer, int x1, int y1, int x2, int y2, std::uint8_t color,
+               int buffer_width, int buffer_height) {
+    check_screen_buffer(buffer, buffer_width, buffer_height, "draw_line");
+    for (const auto p : walk_line_pixels({x1, y1}, {x2, y2}, buffer_width, buffer_height)) {
+        if (p.x() >= 0 && p.x() < buffer_width && p.y() >= 0 && p.y() < buffer_height) {
+            buffer[static_cast <std::size_t>(p.y() * buffer_width + p.x())] = color;
+        }
+    }
 }
 
 } // namespace demoscene

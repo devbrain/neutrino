@@ -37,7 +37,7 @@ namespace {
  * complement, by 256.
  */
 class twist_scroller final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
+    static constexpr int width = window_320x240.size.width;
 
 public:
     twist_scroller();
@@ -80,7 +80,7 @@ private:
 }
 
 twist_scroller::twist_scroller()
-    : screen_effect(retro_320x240, frame_start::clear) {
+    : screen_effect(window_320x240, frame_start::clear) {
     static_assert(text.size() * 8 == image_width);
     // the 8x16 font, each pixel two rows tall
     static_assert(image_height == 2 * 16);

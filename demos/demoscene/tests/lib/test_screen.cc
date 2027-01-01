@@ -27,6 +27,7 @@ using namespace demoscene::test;
 namespace {
 
 using demoscene::dac_color;
+using demoscene::dac_palette;
 using demoscene::display;
 
 [[nodiscard]] const neutrino::color& at(const std::vector <neutrino::color>& px, int width, int x, int y) {
@@ -61,9 +62,9 @@ TEST_SUITE("demoscene::lib::screen") {
                                start{"mode_x", demoscene::mode_x, 320, 819},
                                start{"mode_q", demoscene::mode_q, 256, 256},
                                start{"vga_640x480", demoscene::vga_640x480, 640, 480},
-                               start{"retro_320x240", demoscene::retro_320x240, 320, 240},
-                               start{"oldskewlish_x86", demoscene::oldskewlish_x86, 320, 200},
-                               start{"oldskewlish_x", demoscene::oldskewlish_x, 320, 200}}) {
+                               start{"window_320x240", demoscene::window_320x240, 320, 240},
+                               start{"mode_13h_framework", demoscene::mode_13h_framework, 320, 200},
+                               start{"window_320x200", demoscene::window_320x200, 320, 200}}) {
             CAPTURE(s.name);
             const demoscene::screen screen = demoscene::screen::create(s.d);
             CHECK(screen.size() == neutrino::dim{s.width, s.height});
@@ -82,13 +83,13 @@ TEST_SUITE("demoscene::lib::screen") {
                 REQUIRE(screen.get_palette_color(i) == bios.get_color(static_cast <std::size_t>(i)));
             }
         }
-        const demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        const demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
         for (int i = 0; i < 256; ++i) {
             CAPTURE(i);
             REQUIRE(retro.get_palette_color(i) == neutrino::color(0, 0, 0));
         }
         // oldskewlish's own: not the BIOS's 0x0000aa, 0x00aa00 and 0xff55ff at 1, 2 and 13
-        for (const display* d : {&demoscene::oldskewlish_x86, &demoscene::oldskewlish_x}) {
+        for (const display* d : {&demoscene::mode_13h_framework, &demoscene::window_320x200}) {
             const demoscene::screen screen = demoscene::screen::create(*d);
             CHECK(screen.get_palette_color(0) == neutrino::color(0, 0, 0));
             CHECK(screen.get_palette_color(1) == neutrino::color(0x00, 0x02, 0xaa));
@@ -166,7 +167,7 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(vga.get_palette_color(5) == neutrino::color(40, 81, 255));        // 63 is 255
         vga.set_palette_color(6, neutrino::color(1, 2, 3));
         CHECK(vga.get_palette_color(6) == neutrino::color(1, 2, 3));
-        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
         retro.set_palette_color(5, dac_color(10, 20, 63));
         CHECK(retro.get_palette_color(5) == neutrino::color(40, 80, 252));      // shifted: 63 is 252
         for (const int index : {-1, 256}) {
@@ -188,7 +189,7 @@ TEST_SUITE("demoscene::lib::screen") {
     TEST_CASE("to_dac_color reads back the dac_color an entry was set from, on either scale") {
         launcher_run run({});
         demoscene::screen vga = demoscene::screen::create(demoscene::mode_13h);
-        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
         for (int v = 0; v <= 63; ++v) {
             CAPTURE(v);
             const dac_color c(v, 63 - v, v / 2);
@@ -203,7 +204,7 @@ TEST_SUITE("demoscene::lib::screen") {
         std::array <neutrino::color, 256> picture{};
         picture[0] = neutrino::color(4, 8, 255);
         picture[255] = neutrino::color(7, 0, 1);
-        const std::array <dac_color, 256> entries = demoscene::dac_palette(picture);
+        const dac_palette entries = demoscene::to_dac_colors(picture);
         CHECK(entries[0] == dac_color(1, 2, 63));
         CHECK(entries[1] == dac_color(0, 0, 0));
         CHECK(entries[255] == dac_color(1, 0, 0));
@@ -222,7 +223,7 @@ TEST_SUITE("demoscene::lib::screen") {
         CHECK(vga.get_palette_color(0) == neutrino::color(255, 0, 0));
         CHECK(vga.get_palette_color(2) == neutrino::color(0, 0, 255));
         CHECK(vga.get_palette_color(3) == neutrino::vga_palette().get_color(3));
-        demoscene::screen retro = demoscene::screen::create(demoscene::retro_320x240);
+        demoscene::screen retro = demoscene::screen::create(demoscene::window_320x240);
         retro.set_palette(10, entries);
         CHECK(retro.get_palette_color(10) == neutrino::color(252, 0, 0));       // shifted
         // a run that does not fit leaves the palette as it was
@@ -246,8 +247,8 @@ TEST_SUITE("demoscene::lib::screen") {
     TEST_CASE("mode 13h's maximum scan line shows each row on that many scanlines plus one, two a row shown") {
         launcher_run run({});
         for (const auto& [d, value] : {std::pair{&demoscene::mode_13h, 1}, std::pair{&demoscene::mode_13h, 3},
-                                       std::pair{&demoscene::mode_13h, 7}, std::pair{&demoscene::oldskewlish_x86, 1},
-                                       std::pair{&demoscene::oldskewlish_x86, 3}}) {
+                                       std::pair{&demoscene::mode_13h, 7}, std::pair{&demoscene::mode_13h_framework, 1},
+                                       std::pair{&demoscene::mode_13h_framework, 3}}) {
             CAPTURE(value);
             CAPTURE(d == &demoscene::mode_13h);
             demoscene::screen screen = demoscene::screen::create(*d);
@@ -265,7 +266,7 @@ TEST_SUITE("demoscene::lib::screen") {
                 CHECK(at(px, 320, 5, y).g == (red ? 0 : 255));
             }
         }
-        demoscene::screen screen = demoscene::screen::create(demoscene::oldskewlish_x86);
+        demoscene::screen screen = demoscene::screen::create(demoscene::mode_13h_framework);
         for (const int value : {-1, 0, 2, 32, 33}) {
             CAPTURE(value);
             CHECK_THROWS_AS(screen.set_max_scan_line(value), std::invalid_argument);
@@ -483,7 +484,7 @@ TEST_SUITE("demoscene::lib::screen") {
 
     TEST_CASE("RETRO's screen shows at 4:3, as large as the viewport holds, with bars at its sides or ends") {
         launcher_run run({});
-        demoscene::screen screen = demoscene::screen::create(demoscene::retro_320x240);
+        demoscene::screen screen = demoscene::screen::create(demoscene::window_320x240);
         screen.set_palette_color(1, neutrino::color(255, 255, 255));
         screen.pixels().front() = 1;
         screen.pixels().back() = 1;

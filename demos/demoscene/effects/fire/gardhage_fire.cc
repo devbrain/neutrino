@@ -1,6 +1,6 @@
 #include "fires.hh"
+#include "../../raster/fire_blur.hh"
 #include "../../raster/pixel_passes.hh"
-#include "../../raster/retro_gfx.hh"
 #include "../../runtime/glibc_random.hh"
 #include "../../screen/palette.hh"
 #include "../../screen/screen_effect.hh"
@@ -27,8 +27,8 @@ namespace {
  * Port notes: fire.cpp by Johan Gardhage (retro-demoeffects).
  */
 class gardhage_fire final : public screen_effect {
-    static constexpr int width = retro_320x240.size.width;
-    static constexpr int height = retro_320x240.size.height;
+    static constexpr int width = window_320x240.size.width;
+    static constexpr int height = window_320x240.size.height;
 
 public:
     gardhage_fire();
@@ -51,17 +51,17 @@ private:
 };
 
 gardhage_fire::gardhage_fire()
-    : screen_effect(retro_320x240, frame_start::clear) {
-    screen().set_palette(0, retro_gradient(16, dac_color(0, 0, 0), dac_color(5, 0, 5)));
-    screen().set_palette(16, retro_gradient(16, dac_color(5, 0, 5), dac_color(0, 0, 12)));
-    screen().set_palette(32, retro_gradient(32, dac_color(0, 0, 12), dac_color(63, 0, 0)));
-    screen().set_palette(64, retro_gradient(64, dac_color(63, 0, 0), dac_color(63, 63, 0)));
-    screen().set_palette(128, retro_gradient(128, dac_color(63, 63, 63), dac_color(63, 63, 63)));
+    : screen_effect(window_320x240, frame_start::clear) {
+    screen().set_palette(0, truncated_gradient(16, dac_color(0, 0, 0), dac_color(5, 0, 5)));
+    screen().set_palette(16, truncated_gradient(16, dac_color(5, 0, 5), dac_color(0, 0, 12)));
+    screen().set_palette(32, truncated_gradient(32, dac_color(0, 0, 12), dac_color(63, 0, 0)));
+    screen().set_palette(64, truncated_gradient(64, dac_color(63, 0, 0), dac_color(63, 63, 0)));
+    screen().set_palette(128, truncated_gradient(128, dac_color(63, 63, 63), dac_color(63, 63, 63)));
 }
 
 void gardhage_fire::frame() {
-    retro_gfx::flare_bottom(m_fire, fire_height, fire_chaos, m_random);
-    retro_gfx::mean_blur(m_fire, retro_gfx::blur_8_taps, 3, retro_gfx::blur_edges::wrap);
+    flare_bottom(m_fire, fire_height, fire_chaos, m_random);
+    mean_blur(m_fire, blur_8_taps, 3, blur_edges::wrap);
     // only the top of the flames shows: the fire's rows from the first, moved down by ten
     copy_rows(screen().pixels(), m_fire, width, fire_height);
 }

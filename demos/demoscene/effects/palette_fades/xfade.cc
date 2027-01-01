@@ -1,5 +1,5 @@
 #include "palette_fades.hh"
-#include "../../runtime/bas_program.hh"
+#include "../../runtime/pascal_program.hh"
 #include "../../text/rom_glyphs.hh"
 
 #include <array>
@@ -25,7 +25,7 @@ namespace {
  *
  * Port notes: XFADE by Bas van Gaalen. Enter, a key, ends a wait early.
  */
-class xfade final : public bas_program {
+class xfade final : public pascal_program {
 public:
     [[nodiscard]] std::string_view math_formula() const noexcept override {
         return "new: (i/2, i, i/2), old: ((63 - i)/2, 63 - i, (63 - i)/2), i = 0..63; both lit: 3";

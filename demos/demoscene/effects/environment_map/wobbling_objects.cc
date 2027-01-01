@@ -1,6 +1,6 @@
 #include "environment_maps.hh"
-#include "vollmer_program.hh"
-#include "../../geometry/vollmer_object.hh"
+#include "mapped_object_program.hh"
+#include "../../geometry/fixed_point_object.hh"
 #include "../../screen/display.hh"
 
 #include <neutrino/input/keys.hh>
@@ -31,7 +31,7 @@ namespace {
  * answers, starting it again with them as those answers would; the speed it wrote at its end is
  * left out.
  */
-class wobbling_objects final : public vollmer_program {
+class wobbling_objects final : public mapped_object_program {
 public:
     wobbling_objects();
 
@@ -69,7 +69,7 @@ wobbling_objects::wobbling_objects() {
 }
 
 void wobbling_objects::keys(const neutrino::input_snapshot& in) {
-    vollmer_program::keys(in);
+    mapped_object_program::keys(in);
     if (in.pressed(neutrino::key::d)) {
         m_double = !m_double;
         restart();
@@ -81,9 +81,9 @@ void wobbling_objects::keys(const neutrino::input_snapshot& in) {
 }
 
 void wobbling_objects::draw_turned(std::span <std::uint8_t> page, const fixed_matrix& by, std::uint32_t number) {
-    rotate_vollmer_object(object(), by);
-    wobble_vollmer_object(object(), number);
-    project_vollmer_object(object(), {});
+    rotate_fixed_point_object(object(), by);
+    wobble_fixed_point_object(object(), number);
+    project_fixed_point_object(object(), {});
     draw(page, {.two_colors = m_two_colors});
 }
 
@@ -92,7 +92,7 @@ void wobbling_objects::pass(std::span <std::uint8_t> page, int angle, std::uint3
     if (m_double) {
         // SetMatrix(-(AngleX + AngleX) and 511, AngleX, (AngleX + AngleX) and 511)
         const int twice = angle + angle;
-        draw_turned(page, vollmer_turn(-twice & (angles - 1), angle, twice & (angles - 1)), number);
+        draw_turned(page, turn_by_512ths(-twice & (angles - 1), angle, twice & (angles - 1)), number);
     }
 }
 
