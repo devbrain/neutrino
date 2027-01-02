@@ -1,29 +1,30 @@
 ---
 sidebar_position: 0
 title: Tutorial
-description: Build a small platformer, one engine concept at a time.
+description: Three tutorial tracks — a platformer built one engine concept at a time, a drawing series, and Simplex programs.
 ---
 
 # Tutorial
 
-This tutorial builds a small platformer from an empty window up. Each step adds one capability and
-introduces exactly one part of the engine, so by the end you have both a running game and a reason
-for every piece of it.
+The tutorials come in three tracks, below. The first builds a small platformer from an empty
+window up. Each step adds one capability and introduces exactly one part of the engine, so by the
+end you have both a running game and a reason for every piece of it.
 
 A platformer specifically, because it is what the engine's movement system is *for*: move-and-slide
 against level geometry, standing on ground, one-way ledges you can jump up through, moving
 platforms that carry you. Those are the parts hardest to discover from headers alone.
 
-:::info[In progress]
+:::info[Steps 1 to 3]
 
-The platformer tutorial is being published step by step. Steps 1 to 3 are available below. In the meantime,
-the [examples](https://github.com/devbrain/neutrino/tree/master/examples) in the repository are working
-code you can read and run — `sprite_demo` for sprites and animation, `map_viewer` for Tiled maps.
+The platformer has three steps: a window and a scene, one sprite, and moving it with the keyboard.
+The [examples](https://github.com/devbrain/neutrino/tree/master/examples) in the repository are more
+working code you can read and run — `sprite_demo` for sprites and animation, `map_viewer` for Tiled
+maps.
 :::
 
 ## Tutorial Tracks
 
-Neutrino offers two dedicated tutorial tracks depending on what you want to learn:
+Neutrino offers three tutorial tracks, depending on what you want to learn:
 
 ### 1. Platformer Tutorial (End-to-End Game)
 
@@ -51,6 +52,17 @@ A 16-part hands-on series focused entirely on 2D drawing: primitives, drawing or
 | **14** | [A UI Panel](./drawing/14-ui-panel.md) | A declared UI, views, custom widgets, and input |
 | **15** | [Meshes & Effects](./drawing/15-meshes-and-effects.md) | Pictures drawn through grids: waves, 3-D turns, a lens |
 | **16** | [Layer Effects & Transitions](./drawing/16-layer-effects-and-transitions.md) | Layers bent by their style, and transitions between scenes |
+
+### 3. [Simplex](./simplex/index.md) (One Class, Pixels on the CPU)
+
+Two programs written the way the 1990s wrote them: a whole program in one class of the
+[Simplex](../concepts/simplex.md) application, drawing every frame on a screen of pixels with a
+palette:
+
+| Part | You build | You learn |
+|---|---|---|
+| **1** | [A Starfield](./simplex/01-starfield.md) | A Simplex program: `on_create`, `on_update` and its screen; stars flown through 3-D with a perspective divide |
+| **2** | [An Oldschool Intro](./simplex/02-intro.md) | A plasma, copper bars and a sine scroller: effects made by turning and recolouring palette entries, and fades |
 
 ## How this fits the rest of the docs
 

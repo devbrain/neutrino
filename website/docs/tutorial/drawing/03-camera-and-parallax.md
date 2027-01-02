@@ -29,6 +29,7 @@ The full source is `tutorials/drawing/03_camera_and_parallax.cc`. The reference 
 
 A `neutrino::camera` (`<neutrino/video/painter/camera.hh>`) has three fields:
 
+{/* not an excerpt */}
 ```cpp
 struct camera {
     world_pos target{};        // the world point shown at the centre of the layer drawn
@@ -293,7 +294,7 @@ The HUD is drawn after `set_camera(m_cam)`, with the camera still set, but at `r
 ## The engine side
 
 - **The camera is per scene.** Each scene has its own painter state, so a camera set in one scene never reaches another. It stays set from frame to frame until the scene changes it.
-- **Which draws use it.** `draw_picture` and `draw_sprite` take a `world_pos` and go through the camera there; the same calls at a `point` or a `render_pos`, and every primitive, do not. A draw at a `world_pos` with no camera set throws.
+- **Which draws use it.** This program draws only pictures in the world, but every draw that places something at a position has a form at a `world_pos` that goes through the camera: `draw_picture` and `draw_sprite`, the shape primitives (a rectangle at a `world_bounds`), `draw_line`, `draw_polyline` and `draw_rect` with `line_params`, `fill_polygon`, and `draw_text`. A shape's lengths, such as its radius, its width and its dashes, scale with the zoom; text keeps its own size. The same calls at a `point`, a `rect`, a `render_pos` or a `render_rect` do not go through the camera, and neither do curves, textures, raw geometry (`draw_geometry`) and meshes, which have no world form. A draw at a `world_pos` with no camera set throws. See [the camera](../../concepts/drawing/camera.md#world-positions-and-screen-positions).
 - **The size is read at the draw.** `size / 2` in the formula is the render size of the target being drawn, read at each draw, and `visible_world_bounds()` reads it too. Drawn into a smaller layer, the same camera centres its target on that layer.
 - **Checked when set.** `set_camera()` throws for a zoom that is not finite and positive, or a target or rest that is not finite; `with_parallax()` throws for a factor that is not finite.
 

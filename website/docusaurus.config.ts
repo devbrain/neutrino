@@ -6,8 +6,8 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 // The published location. These two are the ONLY places the deployment URL is spelled out:
 // every doc-to-doc link is relative and every asset goes through useBaseUrl()/require(), so
-// moving to a custom domain later is a change to these two lines plus a static/CNAME file.
-// Until that decision is made, the GitHub Pages project URL is the default.
+// moving to a custom domain later is a change to these two lines and to the host's domain settings.
+// The site is served from the root of a Cloudflare workers.dev host.
 const url = 'https://neutrino.igor-gutnik.workers.dev';
 const baseUrl = '/';
 
@@ -82,9 +82,9 @@ const config: Config = {
           label: 'Docs',
         },
         {
-          // Doxygen output, published beside the site rather than inside it. Not a relative
-          // doc link -- it is a separate generated artefact, so it is pathname:// to stop
-          // Docusaurus trying to resolve it at build time.
+          // Doxygen output (the neutrino_api_docs target), published beside the site rather
+          // than inside it. Not a relative doc link -- it is a separate generated artefact, so
+          // it is pathname:// to stop Docusaurus trying to resolve it at build time.
           href: 'pathname:///api/',
           label: 'API',
           position: 'left',
@@ -111,7 +111,7 @@ const config: Config = {
         {
           title: 'Reference',
           items: [
-            {label: 'API (Doxygen)', href: 'pathname:///neutrino/api/'},
+            {label: 'API (Doxygen)', href: 'pathname:///api/'},
           ],
         },
         {

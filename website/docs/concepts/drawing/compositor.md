@@ -40,7 +40,7 @@ level_scene() {
         c.draw_layer(m_world, {.opacity = 0.3f,           // the band above the shore again,
                                .flip = neutrino::flip_mode::vertical,      // mirrored and faded:
                                .source = neutrino::rect{0, m_shore_y - m_lake_h, 640, m_lake_h},
-                               .destination = neutrino::rect{0, m_shore_y, 640, m_lake_h}});
+                               .destination = neutrino::to_render_rect(neutrino::rect{0, m_shore_y, 640, m_lake_h})});
         c.draw_layer(m_hud);
     });
 }
@@ -124,15 +124,15 @@ A layer drawn once and scrolled by copying it in two parts, the part that went o
 // s: how far the layer has scrolled, 0 to W - 1, in render units; H: its height
 void draw_scrolled(neutrino::composition& c, neutrino::layer_id id, int s) {
     c.draw_layer(id, {.source = neutrino::rect{s, 0, W - s, H},
-                      .destination = neutrino::rect{0, 0, W - s, H}});
+                      .destination = neutrino::to_render_rect(neutrino::rect{0, 0, W - s, H})});
     if (s > 0) {
         c.draw_layer(id, {.source = neutrino::rect{0, 0, s, H},
-                          .destination = neutrino::rect{W - s, 0, s, H}});
+                          .destination = neutrino::to_render_rect(neutrino::rect{W - s, 0, s, H})});
     }
 }
 ```
 
-A part given the same size as source and destination is copied without stretching.
+A part given the same size as source and destination is copied without stretching. The `source` is a `rect`, in whole units; the `destination` is a `render_rect` of floats, which `to_render_rect` makes from the same whole units.
 
 ### A layer drawn in strips
 

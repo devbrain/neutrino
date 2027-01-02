@@ -114,13 +114,14 @@ void draw_still_reflection(neutrino::composition& c) const {
                              .tint = water_tint,
                              .flip = neutrino::flip_mode::vertical,
                              .source = rect{0, horizon - lake_h, screen_w, lake_h},
-                             .destination = rect{0, horizon, screen_w, lake_h}});
+                             .destination = to_render_rect(rect{0, horizon, screen_w, lake_h})});
 }
 ```
 
 - `flip_mode::vertical` turns the piece upside down inside its own rectangle. The flip does not move it, so the row at the shore lands at the shore.
 - `opacity` 0.35 makes it faint. With the default blend it scales colour and alpha alike.
 - `tint` multiplies the colour. `water_tint` is (170, 200, 255): it keeps the blue and takes away some red and green.
+- `source` is a `rect`, of whole numbers; `destination` is a `render_rect`, of floats. `to_render_rect` turns a `rect` into a `render_rect`, so both are written with the same whole numbers.
 
 Take the flip out and the lake repeats the band the right way up, with a seam at the shore.
 
@@ -138,7 +139,7 @@ void draw_rippling_reflection(neutrino::composition& c) const {
                                  .tint = water_tint,
                                  .flip = neutrino::flip_mode::vertical,
                                  .source = rect{0, horizon - d - 2, screen_w, 2},
-                                 .destination = rect{shift, horizon + d, screen_w, 2}});
+                                 .destination = to_render_rect(rect{shift, horizon + d, screen_w, 2})});
     }
 }
 ```
@@ -154,7 +155,7 @@ void draw_haze(neutrino::composition& c) const {
     for (int y = haze_top; y < horizon; y += 2) {
         const int shift = static_cast <int>(std::lround(2.5f * std::sin(m_time * 6.0f + static_cast <float>(y) * 0.15f)));
         c.draw_layer(m_scenery, {.source = rect{0, y, screen_w, 2},
-                                 .destination = rect{shift, y, screen_w, 2}});
+                                 .destination = to_render_rect(rect{shift, y, screen_w, 2})});
     }
 }
 ```
@@ -172,7 +173,7 @@ What happens when the compositor draws a piece of a layer:
 - **A style given to `draw_layer()` is used instead of the layer's own.** What it leaves out takes the default: the normal blend, no offset, no scale. The layer's own style is not consulted.
 - **The pieces read the layer's texture and never change it.** With the ripples and the haze on, a frame draws about 120 quads, each a copy of part of one texture.
 - **Units.** This scenery layer has no size of its own: it mirrors the screen, so `source` is in render units, as is everything drawn into it. A layer with a size of its own takes `source` in its own pixels ([part 12](./12-night-lake.md) draws one like that); `destination` is always in render units.
-- **Whole units.** A `rect` holds whole numbers, so the pieces are placed in whole render units. At the launcher's starting size one unit is two window pixels, so a strip two units high is four rows of pixels.
+- **Whole units.** A destination is a `render_rect` of floats and could place a piece at a fraction of a unit. This part rounds every shift with `std::lround` and builds each destination from whole numbers, so the pieces land on whole render units. At the launcher's starting size one unit is two window pixels, so a strip two units high is four rows of pixels.
 - **Checks when the layer is combined:** a `source` has area and lies inside the layer. A diagonal flip is refused.
 
 ---

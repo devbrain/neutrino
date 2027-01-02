@@ -13,7 +13,7 @@ into afterwards.
 For exhaustive signatures, see the [API reference](pathname:///api/). For a single worked
 example that touches most of this, see the [tutorial](../tutorial/index.md).
 
-## Available now
+## The pages
 
 Read these in order — together they describe the shape of every frame your game runs and how space and time are structured.
 
@@ -33,23 +33,31 @@ Read these in order — together they describe the shape of every frame your gam
 - **[Sprites](./sprites.md)** — pictures packed into atlases (`atlas`), sprites made of their
   pictures and durations (`sprite`), and the instances a game advances and draws
   (`sprite_instance`).
-- **[Drawing](./drawing/index.md)** — eleven pages: the painter and its state, shapes and lines,
-  pictures and textures, text, colour and blending, the camera, meshes and effects, a scene's
-  layers and compositor, and how scenes' pictures are stacked and changed by transitions.
+- **[Drawing](./drawing/index.md)** — twelve pages: the painter and its state, shapes and lines,
+  pictures and textures, canvases of CPU pixels and their palettes, text, colour and blending,
+  the camera, meshes and effects, a scene's layers and compositor, and how scenes' pictures are
+  stacked and changed by transitions.
   The [guides](../guides/planning-a-games-picture.md) plan whole games' pictures with them, and
   the [how-to pages](../howto/index.md) solve common tasks.
+- **[The game's files](./game-files.md)** — the folder the program runs from, where its shipped
+  data is found, and the file layer: folders on disk and in memory, read as streams, their names
+  found whatever their case.
 - **[The player's files](./player-files.md)** — settings and saves in the place each platform
   keeps for them, named by `application_config`'s organization and application name.
+- **[Audio](./audio.md)** — sound effects, music streams and the PC speaker, and how formats are
+  registered.
+- **[Physics](./physics.md)** — body kinds, the passes a step runs, move-and-slide, targets
+  versus velocities, owner slots and events.
+- **[The UI](./ui.md)** — windows and widgets on a scene's layer, described from the game's state
+  each frame.
+- **[Simplex](./simplex.md)** — a whole program in one class, drawing on a screen of CPU pixels
+  with a palette.
 
-## Planned
+## Topics without a page
 
-The remaining pages are being written. Until each lands, the header comments in the corresponding
-public header are the best source — they are extensive, and several of these pages will be drawn
-directly from them.
+Two topics have no page: the comments in their public headers describe them.
 
 | Page | Covers | Header |
 |---|---|---|
-| Tile worlds | Tiled loading, tilesets, map layers (the tile-map renderer is due to be redesigned) | `world/` |
-| Physics | Body kinds, the four passes, move-and-slide, targets vs velocities, owner slots, events | `physics/collide/world.hh` |
-| Audio | Effects, music, the PC speaker, codec registration | `audio/audio.hh` |
-| Resource lifetime | Owners (atlas, font, texture, sprite), device resets, `ready()` and `teardown()` | `application.hh` |
+| Tile worlds | Tiled loading, tilesets, map layers | `world/` |
+| Resource lifetime | Owners (atlas, font, texture, canvas, sprite), device resets, `ready()` and `teardown()` | `application.hh` |

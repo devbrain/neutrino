@@ -50,8 +50,11 @@ flowchart LR
 | Space | Type | Origin (0, 0) | Units | Represents |
 |---|---|---|---|---|
 | **Window space** | [`neutrino::window_pos`](pathname:///api/) | Top-left of the window's client area | Window coordinates (points) | Mouse positions reported by SDL; these need not equal drawable pixels on HiDPI displays. |
-| **Render space** | [`neutrino::render_pos`](pathname:///api/) | Top-left of the canvas | Logical drawing units, or drawable pixels in the default reflow view | Coordinates used for drawing and hit testing: the logical canvas when one is set. |
-| **World space** | [`neutrino::world_pos`](pathname:///api/) | Arbitrary origin (0, 0) | Simulation units | Unbounded continuous coordinates where physics bodies, tiles, and actors exist. |
+| **Render space** | [`neutrino::render_pos`](pathname:///api/), `render_delta`, `render_rect` | Top-left of the canvas | Logical drawing units, or drawable pixels in the default reflow view | Coordinates used for drawing and hit testing: the logical canvas when one is set. |
+| **World space** | [`neutrino::world_pos`](pathname:///api/), `world_delta`, `world_velocity`, `world_bounds` | Arbitrary origin (0, 0) | Simulation units | Unbounded continuous coordinates where physics bodies, tiles, and actors exist. |
+
+Window space has positions only. Render space has offsets and rectangles as well, with the
+world's algebra (see [render space has the same algebra](#render-space-has-the-same-algebra)).
 
 ---
 
@@ -213,6 +216,40 @@ world_seconds dt{1.0f / 60.0f};
 // world_pos error5 = a + vel;         // Cannot add velocity to position without integrating over dt!
 ```
 
+### Render space has the same algebra
+
+Render space separates places from offsets in the same way. A `render_delta` is an offset in
+render units: the gap between two render positions, a point measured from another (a pivot
+inside a rectangle), or a layer's shake (`layer_style::offset`). A `render_rect` is a rectangle
+in render units, its corner and size floats, since fractions are meaningful under scaled
+presentation: where a layer lands (`layer_style::destination`), or a rectangle `draw_rect()`
+draws in floats.
+
+| Operation | Result type |
+|---|---|
+| `render_pos - render_pos` | `render_delta` |
+| `render_pos + render_delta`, `render_pos - render_delta` | `render_pos` |
+| `render_delta + render_delta`, `render_delta - render_delta`, `-render_delta` | `render_delta` |
+| `render_delta * float` | `render_delta` |
+
+A `render_delta` has `length()`, `length_sq()` and `normalized()`, as a `world_delta` has. Two
+render positions do not add, and the spaces do not mix: a `world_delta` does not move a
+`render_pos`. There is no render velocity: a rate belongs to the simulation, in world space.
+
+```cpp
+const neutrino::render_pos grab{100.0f, 40.0f};
+const neutrino::render_pos now = in.pointer().render;
+const neutrino::render_delta dragged = now - grab;          // how far the pointer moved
+const neutrino::render_pos panel_at = m_panel_start + dragged;
+
+style_of(m_world).offset = neutrino::render_delta{2.5f, -1.0f};   // a shake, in fractions too
+style_of(m_map).destination = neutrino::render_rect{8.0f, 8.0f, 160.0f, 90.0f};
+
+// neutrino::render_pos wrong = grab + now;                  // does not compile
+```
+
+`to_render_rect(rect)` turns a rectangle of whole units into a `render_rect`.
+
 ---
 
 ## 3. Numeric Walkthrough: Motion and Integration
@@ -279,16 +316,16 @@ player_pos += step;                                  // {101.0f, 50.75f}
 
 ## 4. The Obstacle Problem: Effective Velocity
 
-The separation between `world_delta` and `world_velocity` was created to solve a notorious bug in the Breakout game (*Kinematic Engine / KE*):
+Keeping `world_delta` and `world_velocity` apart answers a problem every game with a paddle that follows the mouse meets, as Krypton Egg (KE), a brick breaker, does:
 
-### The Bug in Naive Engines
-In Breakout, the paddle tracked the mouse target position. But the physics API only accepted a velocity.
-The naive implementation tried to synthesize a velocity from the position difference:
+### The Naive Way
+The paddle follows the mouse's position, but a physics API that takes only a velocity must be given one.
+The naive way makes one from the position difference:
 ```text
 V_synthetic = (target_pos - current_pos) / dt
 ```
 
-Consider what happened when the paddle reached a side wall:
+Consider what happens when the paddle reaches a side wall:
 - Current paddle position: `x = 100.0`
 - Mouse moved far past the wall: `target_x = 400.0`
 - Position difference: `delta_x = 300.0`
@@ -297,8 +334,8 @@ Consider what happened when the paddle reached a side wall:
   V_x = 300.0 / (1/60) = 300.0 * 60 = 18,000.0 units/second!
   ```
 
-The paddle was injected into the physics engine with an artificial speed of **`18,000 pixels/second`**.
-This velocity spike caused the collision solver to explode, tunneling the paddle straight through walls or permanently pinning it in a collision freeze.
+The paddle is handed an artificial speed of **`18,000 pixels/second`**.
+Every move is swept, so the paddle does not pass through the wall, but it jams against it: the velocity left after the contact, and everything worked out from it, starts from that spike ([Velocities and targets](./physics.md#velocities-and-targets) explains the targets that avoid it).
 
 ### The Solution: Effective Velocity
 In a robust physics system, bodies request displacements (`move_by(world_delta)`).
@@ -404,6 +441,25 @@ const neutrino::world_pos under_pointer = neutrino::to_world_coords(in.pointer()
 `visible_world_bounds()` does: the layer being drawn while `render()` runs, the render size
 elsewhere, in `fixed_update()` for one. Outside `render()` they hold for a scene that draws its
 world straight into the canvas, or into a layer the size of the canvas.
+
+A world drawn into a layer with a size of its own, or one its style places elsewhere (a
+split-screen view on its destination, a map stretched over part of the screen), is picked with
+the scene's `world_under(layer, p, camera)`. It undoes the layer's style as the default compositor
+draws it, which gives the point in the layer's own units, then the camera with the layer's size;
+it gives nothing where `p` is off the layer. On a layer drawn as it is, it is
+`to_world_coords(p, camera)`.
+
+```cpp
+// In the scene: the world point under the pointer in the right-hand view
+if (const std::optional<neutrino::world_pos> picked =
+        world_under(m_right_view, in.pointer().render, m_right_camera)) {
+    select_at(*picked);
+}
+```
+
+`p` is in the scene's render space, as the pointer is. Call it in `fixed_update()` or
+`handle_event()`, or in `render()` outside a layer with a size of its own. Mesh effects are not
+undone.
 
 ---
 

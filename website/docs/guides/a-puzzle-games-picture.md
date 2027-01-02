@@ -59,9 +59,9 @@ play_scene()
     : m_background(declare_layer({.size = neutrino::dim{160, 100}})),          // stretched over the screen
       m_board(declare_layer({.size = neutrino::dim{192, 192},
                               .redraw = neutrino::redraw_mode::on_demand,
-                              .style = {.destination = board_on_screen}})),
+                              .style = {.destination = neutrino::to_render_rect(board_on_screen)}})),
       m_pieces(declare_layer({.size = neutrino::dim{192, 192},
-                               .style = {.destination = board_on_screen}})),
+                               .style = {.destination = neutrino::to_render_rect(board_on_screen)}})),
       m_hud(declare_layer()) {
 }
 ```
@@ -204,33 +204,46 @@ Nothing is read back from the GPU and nothing is drawn differently: the layers a
 
 ### Backgrounds
 
-Each background draws itself on the half-resolution layer. Those that are drawing — stars, aurora curtains, glowing lines — draw shapes with `add`. Those that are per-pixel maths — plasma, metaballs, fire — fill a **streaming texture** of the layer's size on the CPU and draw it:
+Each background draws itself on the half-resolution layer. Those that are drawing — stars, aurora curtains, glowing lines — draw shapes with `add`. Those that are per-pixel maths — plasma, metaballs, fire — write the pixels of a **[canvas](../concepts/drawing/canvas.md)** of the layer's size on the CPU and `present()` it over the layer. An `indexed_canvas` holds a palette entry per pixel, as a VGA program did: the plasma writes entries, and the palette gives their colours.
 
 ```cpp
-// fixed_update(): one value per pixel, 160 × 100
-for (int y = 0; y < 100; ++y) {
-    for (int x = 0; x < 160; ++x) {
-        m_pixels[y * 160 + x] = neutrino::to_rgba32(m_palette[plasma(x, y, m_time)]);
+// A ramp through four colours, back to the first: it cycles without a seam.
+[[nodiscard]] neutrino::palette plasma_palette() {
+    neutrino::palette_builder b(256);
+    b.ramp({{0, {20, 0, 60}}, {85, {200, 0, 120}}, {170, {255, 200, 40}}, {255, {20, 0, 60}}});
+    return std::move(b).build();
+}
+
+// the member: 160 × 100 palette entries
+neutrino::indexed_canvas m_plasma = neutrino::indexed_canvas::create(neutrino::dim{160, 100}, plasma_palette());
+
+// fixed_update(): one entry per pixel
+WITH_PIXELS(m_plasma, px) {
+    for (int y = 0; y < px.height(); ++y) {
+        const std::span <std::uint8_t> row = px.row(y);
+        for (int x = 0; x < px.width(); ++x) {
+            row[static_cast <std::size_t>(x)] = plasma(x, y, m_time);
+        }
     }
 }
 
 // render()
-m_plasma->update(m_pixels);
 WITH_LAYER(m_background) {
-    neutrino::draw_texture(*m_plasma);
+    m_plasma.present();                                            // over the whole layer, pixel for pixel
 }
 ```
+
+The pixels go up to the GPU at `present()`, when they were written or drawn on since the last one. A palette change recolours the canvas with no pixel rewritten, so a plasma can also be drawn once and set moving with `m_plasma.cycle_palette(0, 255)` at every step, as the palette-cycling demos did. See [Palettes](../concepts/drawing/canvas.md#palettes).
 
 A background with trails — aurora, magic lines — draws on an **on-demand** layer that it never clears, and darkens it in big steps now and then, so what was drawn fades away; small steps would leave a haze, as 8-bit colour rounds them away. A full clear every frame would wipe the trails. See [Layers: building up a picture](../concepts/drawing/layers.md#building-up-a-picture).
 
 ### Pause: a pattern over the board
 
-The pause scene stops the game and covers the board with a moving plasma, translucent so the board shows through. The plasma is one streaming texture of 48 × 48 cells, stretched over the board's place:
+The pause scene stops the game and covers the board with a moving plasma, translucent so the board shows through. The plasma is one `rgba_canvas` of 48 × 48 cells, written in the pause scene's own `fixed_update()` as the background is, and shown stretched over the board's place:
 
 ```cpp
 void pause_scene::render() {
-    m_cells->update(m_pixels);                                     // alpha 128: the board shows through
-    neutrino::draw_texture(*m_cells, board_on_screen);
+    m_cells.present(board_on_screen);                              // alpha 128: the board shows through
     neutrino::draw_text(neutrino::point{208, 96}, "PAUSED", m_font, {.align = neutrino::text_align::center});
 }
 ```
@@ -277,6 +290,6 @@ The displayed numbers are the game's state; the dialog draws them as they are.
 - Two layers of the board's own size, put in place by a destination, give the board its own coordinates and let it move or turn as one.
 - Sinking, teleporting and the intro are draw parameters (`crop`, `scale`, `pivot`), not extra textures.
 - The gravity flip is a style field, animated: no pixels read back.
-- The pause pattern and the per-pixel backgrounds are one streaming texture each.
+- The pause pattern and the per-pixel backgrounds are one canvas each, shown with one draw.
 
 [Planning a game's picture](./planning-a-games-picture.md) · [A brick breaker](./an-arcade-games-picture.md) · [A strategy map](./a-strategy-maps-picture.md)

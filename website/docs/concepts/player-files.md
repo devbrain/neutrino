@@ -11,6 +11,10 @@ platform keeps for that game and that player. On a desktop it is a folder under 
 profile; on a console, the save-data device. The calls are free functions in
 `<neutrino/user_storage.hh>`, which comes with `<neutrino/neutrino.hh>`.
 
+The game's own files — its pictures, sounds and levels, shipped beside the program — are not
+here: the game reads them from the folder it runs from, `program_folder()`. See
+[the game's files](./game-files.md).
+
 ## Naming the storage
 
 Two fields of `application_config` name it: who makes the game, and the game.
@@ -80,25 +84,29 @@ between the parts on every platform. They may not be absolute or hold `.` or `..
 Windows, where it separates the parts, a name may not hold `\`. Names may be any Unicode: they
 reach the platform as UTF-8.
 
-The engine's text is UTF-8, and a `std::string` holding it needs a word when it becomes a path:
-on Windows a path made from a plain `std::string` reads it in the system's code page, and a
-name outside that page comes out wrong. A literal is written as a `u8` string; text the game
-holds goes through UTF-16 with utf8cpp, which comes with the engine (through failsafe). (MSVC
-reads a source file without a BOM in the system's code page unless given `/utf-8`, so there a
-non-ASCII literal needs a BOM in its file, or `\u` escapes: `u8"\u0441\u043E..."`.)
+The engine's text is UTF-8, and a path reads a narrow string as UTF-8, a literal too: a path made
+from `"сохранение.sav"` or from text the game holds names the right file, and `string()` gives
+UTF-8 back. The names `list_user_files()` gives are paths too.
 
 ```cpp
-#include <utf8.h>
-
 // A literal
-const std::filesystem::path slot(u8"сохранение.sav");
-// Text the player typed (UTF-8); text that is not UTF-8 throws utf8::invalid_utf8
-const std::filesystem::path named(utf8::utf8to16(typed_name) + u".sav");
+const std::filesystem::path slot("сохранение.sav");
+// Text the player typed, UTF-8
+const std::filesystem::path named(typed_name + ".sav");
 // A listed name back as UTF-8 text
 for (const std::filesystem::path& p : neutrino::list_user_files("saves")) {
-    show(utf8::utf16to8(p.u16string()));
+    show(p.string());
 }
 ```
+
+Outside Windows that is so already. On Windows neutrino's CMake makes it so, with nothing for the
+game to do, for an executable that links neutrino directly or through `PUBLIC` links and is built
+with MSVC or clang-cl: the compiler reads the sources as UTF-8 and stores literals as UTF-8 (MSVC
+is given `/utf-8`), and the program runs with UTF-8 as its code page (a manifest, which Windows 10
+version 1903 and later read). Anywhere else on Windows — an older Windows, MinGW, an executable
+that reaches neutrino only through a `PRIVATE` link — a narrow string is read in the ANSI code
+page, and a name outside it comes out wrong. A `char8_t` string is read as UTF-8 everywhere: a
+`u8"сохранение.sav"` literal, or `std::u8string(text.begin(), text.end())` for text the game holds.
 
 A missing file is the normal first-run case: the reads give `nullopt` and say nothing, and
 removing it is done already. Any other failure — a full disk, a name the platform refuses, a
@@ -118,5 +126,7 @@ live in memory and go with the tab.
 
 ## Next
 
+- [The game's files](./game-files.md) — the files the game ships with, found from the folder it
+  runs from, and the file layer that reads them.
 - [The window and the mouse pointer](./window-and-pointer.md) — the other things a running game
   changes about its place on the desktop.

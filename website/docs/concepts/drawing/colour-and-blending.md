@@ -1,6 +1,6 @@
 ---
 title: Colour and blending
-description: Colours in neutrino — color, fcolor and the X11 palette, colour arithmetic, packing pixels — and how drawn pixels combine with what is there — the five blend modes, tint and opacity, straight and premultiplied alpha, and the blend modes of layers.
+description: Colours in neutrino — color, fcolor and the X11 palette, colour arithmetic, packing pixels, where palettes of indexed pixels live — and how drawn pixels combine with what is there — the five blend modes, tint and opacity, straight and premultiplied alpha, and the blend modes of layers.
 ---
 
 # Colour and blending
@@ -53,9 +53,13 @@ const bool  light  = background.luminance() > 128;                   // dark or 
 
 **`fcolor` for maths.** Conversion is explicit both ways, so a float colour never slips into the 8-bit API: `fcolor{c}` maps 0–255 to 0–1, `color{f}` clamps to 0–1 and truncates (0.5 becomes 127). A round trip from `color` is exact. Do the maths in `fcolor` and convert once, at the draw.
 
-**Packing pixels.** `to_rgba32(c)` packs a colour as `0xRRGGBBAA`, the layout of a streaming texture's default format; `from_rgba32()` unpacks it.
+**Packing pixels.** `to_rgba32(c)` packs a colour as `0xRRGGBBAA`, the layout of a streaming texture's default format and of an `rgba_canvas`'s locked rows; `from_rgba32()` unpacks it.
 
 [Drawing tutorial, part 5](../../tutorial/drawing/05-colors.md) draws every operation in a colour lab.
+
+### Palettes
+
+The painter draws in colours. Pixels that are entries of a **palette**, a table of up to 256 colours, belong to an `indexed_canvas`, to [Simplex](../simplex.md#the-screen)'s 256-colour screen and to indexed images. On an indexed canvas or Simplex's 256-colour screen, a palette change recolours everything drawn in its entries with no redraw, which is how colour cycling and palette fades work. The `palette` type and the classic palettes (`ega_palette()`, `cga_palette(set)`, `vga_palette()`), `from_vga6()` and `load_palette()` are in `<neutrino/video/image/palette.hh>`; `palette_builder`, which builds one entry by entry and in ramps, is in `<neutrino/video/image/palette_builder.hh>`. [The canvas and palettes](./canvas.md#palettes) shows them at work.
 
 ---
 

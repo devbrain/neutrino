@@ -5,7 +5,16 @@ description: Common game-drawing tasks solved with the painter and layers — HU
 
 # How-to
 
-Each page here holds recipes for one kind of task. A recipe names a problem a game meets — a health bar, fog of war, a screen shake, a pause screen — and solves it with the painter and layers: the idea, the code of a scene that does it, a screenshot of that scene running, and the notes that matter. Every recipe's code was compiled and run to make its screenshot.
+Each page here holds recipes for one kind of task. A recipe names a problem a game meets — a health bar, fog of war, a screen shake, a pause screen — and solves it with the painter and layers: the idea, the code of a scene that does it, a screenshot of that scene running, and the notes that matter. Every recipe is a program in the repository, and its code on the page is an excerpt of it: the folder `tutorials/howto/` holds a folder per page, a file per recipe.
+
+The recipes run in one program, the How-to launcher, with a card for each recipe. A recipe's number is its page's place in this section, then its place on the page: 11 is the first recipe of HUD and text, 64 the fourth of Screens and transitions. `neutrino_howto 11` opens recipe 11 at once, and Escape goes back to the cards:
+
+```bash
+cmake --build build --target neutrino_howto
+./build/bin/neutrino_howto 11
+```
+
+The pictures are the programs running, taken by their tests. The launcher's cards are a UI, so it is built with the CMake option `NEUTRINO_NEUTRINO_ENABLE_UI`, which is on by default ([Build](../get-started/build.md)).
 
 The recipes come from three games: a strategy map like Warlords', a falling-gem puzzle like brix, and a brick breaker like Krypton Egg. For the ideas behind the tools, see the [Drawing concepts](../concepts/drawing/index.md); for planning a whole game's screen, see [Planning a game's picture](../guides/planning-a-games-picture.md).
 

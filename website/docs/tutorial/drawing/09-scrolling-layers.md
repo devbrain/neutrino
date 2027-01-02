@@ -67,7 +67,7 @@ scrolling_scene()
 }
 ```
 
-A compositor is any function taking a `neutrino::composition&`. The engine calls it every frame after `render()`, with the scene's picture as the target. `c.draw_layer(id)` draws a layer with its own style, as the default compositor does; `c.draw_layer(id, style)` draws it with that style instead. A layer the compositor does not draw is not shown, so this one draws the world and the key bar too.
+A compositor is any function taking a `neutrino::composition&`. The engine calls it every frame after `render()`, with the scene's picture, its scene canvas, as the target. `c.draw_layer(id)` draws a layer with its own style, as the default compositor does; `c.draw_layer(id, style)` draws it with that style instead. A layer the compositor does not draw is not shown, so this one draws the world and the key bar too.
 
 ### Step 2: How far each layer has scrolled
 
@@ -94,7 +94,7 @@ Each layer's scroll is that distance times its factor, wrapped to the screen's w
 }
 ```
 
-The scroll is a whole number of render units, since a `rect` holds whole numbers, so s is rounded down. The `%` of C++ keeps the sign of what it divides: sailing left makes s negative, and `((s % W) + W) % W` brings it back into 0 to W − 1.
+The scroll is a whole number of render units, since the part it picks, a `rect`, holds whole numbers, so s is rounded down. The `%` of C++ keeps the sign of what it divides: sailing left makes s negative, and `((s % W) + W) % W` brings it back into 0 to W − 1.
 
 ### Step 3: Drawing a layer in two parts
 
@@ -106,21 +106,21 @@ void draw_scrolled(neutrino::composition& c, neutrino::layer_id id, int s) {
     const int right_part = screen_w - s;
     // Its right part, from s to its edge, at the left of the screen...
     c.draw_layer(id, {.source = rect{s, 0, right_part, screen_h},
-                      .destination = rect{0, 0, right_part, screen_h}});
+                      .destination = to_render_rect(rect{0, 0, right_part, screen_h})});
     // ...and its left part after it.
     if (s > 0) {
         c.draw_layer(id, {.source = rect{0, 0, s, screen_h},
-                          .destination = rect{right_part, 0, s, screen_h}});
+                          .destination = to_render_rect(rect{right_part, 0, s, screen_h})});
     }
 }
 ```
 
 Two fields of a style pick the piece and its place:
 
-- **`source`** is the part of the layer to draw: in render units for a layer that mirrors the picture, like everything drawn into it; in its own pixels for a layer with a size of its own. Unset: all of it.
-- **`destination`** is where the part lands, in render units, stretched to fill it. Unset: in place.
+- **`source`** is the part of the layer to draw, a `rect` of whole numbers: in render units for a layer that mirrors the picture, like everything drawn into it; in its own pixels for a layer with a size of its own. Unset: all of it.
+- **`destination`** is where the part lands, in render units, stretched to fill it. It is a `render_rect`, of floats, so a part can also land at a fraction of a unit. Unset: in place for a layer that mirrors the scene canvas; a layer with a size of its own is stretched over the render area.
 
-Each part has the same size in both, so nothing is stretched. A style given to `draw_layer()` replaces the layer's own whole: the parts get the default blend, opacity and everything else.
+The scroll picks the source, so both rectangles are built from the same whole numbers: `to_render_rect` turns a `rect` into the `render_rect` a destination takes. Each part has the same size in both, so nothing is stretched. A style given to `draw_layer()` replaces the layer's own whole: the parts get the default blend, opacity and everything else.
 
 ### Step 4: The world
 
@@ -143,7 +143,7 @@ WITH_LAYER(m_world) {
 What a compositor of your own can rely on:
 
 - **The composition is valid only during the call.** Keep nothing of it. Pushing a layer there fails: the layers are finished.
-- **`draw_layer()` copies land in the canvas's own pixels**, with the screen's mapping and clip turned off, so a part drawn in place lands on exactly the pixels it came from. Free draw calls made in a compositor, such as a vignette or a debug overlay, are different: they draw onto the canvas with the default painter state, in render units, as they would in `render()`.
+- **`draw_layer()` copies land in the scene canvas's own pixels**, with the screen's mapping and clip turned off, so a part drawn in place lands on exactly the pixels it came from. Free draw calls made in a compositor, such as a vignette or a debug overlay, are different: they draw onto the scene canvas with the default painter state, in render units, as they would in `render()`.
 - **A layer with nothing to show** (an on-demand layer still needing its first draw) is skipped by `draw_layer`, as by the default compositor.
 - **What it costs.** Each `draw_layer()` is one textured quad, a copy of part of a texture: six quads a frame scroll the three layers, where redrawing them would take thousands of lines. That is why the scenery is drawn into layers once.
 

@@ -84,14 +84,12 @@ The flag is an atlas picture, painted in code pixel by pixel, as [part 14](./14-
 `rotate_3d` turns the grid by `roll` in its plane, then `yaw` about the vertical axis (above 0 the right side goes away), then `pitch` about the horizontal axis (above 0 the top goes away). It then projects from `perspective` times the shape's larger side away. `shade` darkens the corners that went away.
 
 ```cpp
-neutrino::rotate_3d m_flip{.pitch = 10.0f, .yaw_speed = 60.0f, .shade = 0.6f};
-
 void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
     // ...
     m_flip.advance(dt);
     // ...
 }
-
+// ...
 void draw_card() const {
     // ... its shadow ...
     const bool back = m_flip.yaw > 90.0f && m_flip.yaw < 270.0f;
@@ -101,6 +99,8 @@ void draw_card() const {
     }
     draw_traced(card_place, back ? m_art.card_back() : m_art.card_front(), {turn});
 }
+// ...
+neutrino::rotate_3d m_flip{.pitch = 10.0f, .yaw_speed = 60.0f, .shade = 0.6f};
 ```
 
 `advance(dt)` adds `yaw_speed` × `dt`, 60 degrees a second, to `yaw`, and keeps it within 0–360. The scene owns its effects. They are members, `fixed_update()` moves them, and `render()` draws them, so a paused scene's effects stand still (Space). They are values, too: `{turn}` gives `draw_mesh` a copy. Past 90° the card draws its back picture with a copy of the turn, 180° less. The outline is the same, and the back reads the right way round instead of mirrored.
@@ -137,20 +137,22 @@ meshes_scene()
       m_front(declare_layer()) {
     set_compositor([this](neutrino::composition& c) {
         c.draw_layer(m_back);
-        c.draw_layer(m_desert, {.destination = desert_place});
+        c.draw_layer(m_desert, {.destination = neutrino::to_render_rect(desert_place)});
         if (m_haze_on) {
             draw_haze(c);
         }
         c.draw_layer(m_front);
     });
 }
-
+// ...
 void draw_haze(neutrino::composition& c) const {
     const neutrino::texture* desert = c.texture(m_desert);
     if (desert == nullptr) {
         return;
     }
-    const render_rect band{/* haze_band, moved to where the desert is drawn */};
+    const render_rect band{static_cast <float>(desert_place.x + haze_band.x),
+                           static_cast <float>(desert_place.y + haze_band.y),
+                           static_cast <float>(haze_band.w), static_cast <float>(haze_band.h)};
     neutrino::painter_state clipped = neutrino::get_painter_state();
     clipped.clip = desert_place;
     const auto scope = neutrino::scoped_state(clipped);
@@ -158,7 +160,7 @@ void draw_haze(neutrino::composition& c) const {
 }
 ```
 
-`.source` picks the band out of the texture, in the texture's own pixels. The layer has a size of its own, 292 × 128, and the compositor draws it at that size, so one of its pixels is one render unit. The grid is one cell across and one pixel high per row, and `wave_horizontal` moves each row sideways: 1.5 units, 6 waves down the band, running at 1.5 waves a second (`m_haze.advance(dt)`). A row moved away from an edge of the picture leaves a gap, and the desert drawn whole underneath fills it. The clip keeps a row moved the other way inside the picture. H turns the haze off.
+`desert_place`, the panel's place, is a `rect` of whole render units, the type the clip takes. A destination is a `render_rect`, of floats, so `to_render_rect` turns the place into one. `band` is `haze_band`, the rows that shimmer, moved to where the desert is drawn. `.source` picks the band out of the texture, in the texture's own pixels. The layer has a size of its own, 292 × 128, and the compositor draws it at that size, so one of its pixels is one render unit. The grid is one cell across and one pixel high per row, and `wave_horizontal` moves each row sideways: 1.5 units, 6 waves down the band, running at 1.5 waves a second (`m_haze.advance(dt)`). A row moved away from an edge of the picture leaves a gap, and the desert drawn whole underneath fills it. The clip keeps a row moved the other way inside the picture. H turns the haze off.
 
 [Part 10](./10-reflection-and-haze.md) made the same haze from strips 2 render units high, each shifted a whole unit. A mesh shifts each row by a fraction and blends between rows, so the shimmer is smooth.
 
@@ -168,6 +170,7 @@ The board is drawn once into a texture with `compose()`, as [part 4](./04-render
 
 ```cpp
 void on_enter() override {
+    // The board, drawn once into its texture, and again only if the GPU loses it.
     m_board = neutrino::texture::create(neutrino::dim{brix_board::pixels, brix_board::pixels},
                                         neutrino::texture_access::target);
     if (m_board) {
@@ -273,4 +276,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - A triangle shows its part of the picture evenly, so a turned picture bends slightly along each cell's diagonal. The default 9 × 9 grid keeps that under half a pixel for a 128-pixel picture.
 - A layer's texture, or one made with `compose()`, can be drawn through a mesh in a compositor or in `render()`, without reading anything back.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Meshes and effects](../../concepts/drawing/meshes-and-effects.md)** concept page for the full reference.
+Back to the **[Drawing Tutorial overview](./index.md)**, on to **[Part 16: Layer Effects and Transitions](./16-layer-effects-and-transitions.md)**, or to the **[Meshes and effects](../../concepts/drawing/meshes-and-effects.md)** concept page for the full reference.

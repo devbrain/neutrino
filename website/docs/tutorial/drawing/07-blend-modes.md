@@ -135,7 +135,7 @@ Keys 2 and 3 switch the sunset and the vignette on and off. `fixed_update()` mov
 void approach(float& value, float target, float step) {
     value += std::clamp(target - value, -step, step);
 }
-
+// ...
 // A fade takes a little under a second.
 approach(style_of(m_sunset).opacity, m_sunset_on ? 1.0f : 0.0f, 1.2f * seconds);
 approach(style_of(m_vignette).opacity, m_vignette_on ? 1.0f : 0.0f, 1.2f * seconds);

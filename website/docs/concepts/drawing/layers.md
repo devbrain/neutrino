@@ -78,10 +78,10 @@ void render() override {
 | `WITH_LAYER(id) { ... }` | pushes the layer for the block; pops it when the block ends, also on `return`, `break` or an exception |
 | `scoped_layer(id)` | pushes now; pops when the returned scope ends |
 | `push_layer(id)`, `pop_layer()` | the same by hand |
-| `clear()` | clears the current layer |
+| `clear()`, `clear(color)` | clears what draws land on now — the current layer, or a texture or canvas bound with `WITH_TARGET` — to its clear colour, or fills it with `color` |
 | `needs_redraw(id)` | whether an on-demand layer must be drawn in full |
 
-- **Layer calls work only during the scene's `render()`.** Pushing a layer in `fixed_update()` or in the compositor fails: the compositor gets the finished layers.
+- **Pushing, popping and `needs_redraw` work only during the scene's `render()`.** Pushing a layer in `fixed_update()` or in the compositor fails: the compositor gets the finished layers. `clear()` works wherever the painter does, on the target bound then.
 - **The first push of a layer in a frame clears it**, unless it is redrawn on demand. Pushing it again later in the same frame continues drawing on it.
 - **Pushes nest.** A helper can push the HUD while the world is current; popping returns to the world. Nesting changes where draws go, never the z-order.
 - **Every push is popped before `render()` returns.** A frame left with a layer pushed fails, naming the layer. `WITH_LAYER` and `scoped_layer` make this automatic.
@@ -149,6 +149,7 @@ void render() override {
 - **Until it is drawn again, it is not combined.** A layer that lost its picture shows nothing, never stale pixels.
 - **For an every-frame layer it is always false**: such a layer keeps nothing, and is drawn every frame anyway.
 - **`clear()`** empties the current layer to transparent — to opaque white for a `mod` layer. On an every-frame layer it is never needed.
+- **`clear(color)`** fills the current layer with `color`, its alpha too: a plain fill, with no blending, tint or clip, so a `mod` layer holds `color` as well.
 
 An on-demand layer that follows a moving camera is stale as soon as the camera moves, so redraw it when the camera moves too, or draw the moving part on an every-frame layer.
 
@@ -192,8 +193,9 @@ neutrino::layer_id m_world = declare_layer({.size = neutrino::dim{320, 180}});  
 - **It can land anywhere.** With a `destination` in its style it is stretched onto that rectangle instead of the render area. A pause pattern over a puzzle board can be one layer pixel per 4 × 4 cell, stretched over the board:
 
 ```cpp
+// board: a neutrino::rect, in render units
 m_plasma = declare_layer({.size = neutrino::dim{board.w / 4, board.h / 4},
-                          .style = {.destination = board}});
+                          .style = {.destination = neutrino::to_render_rect(board)}});
 ```
 
 [Drawing tutorial, part 6](../../tutorial/drawing/06-layers.md) runs a boat at 320 × 180 under a HUD at full resolution.
@@ -216,17 +218,17 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) ov
 | `blend` | `blend_mode` | `blend` | how the layer combines with what is below ([below](#blend-modes)) |
 | `opacity` | `float` | 1 | 0 (invisible) to 1; fades colour as well as alpha |
 | `tint` | `color` | white | multiplies the layer's colour: fade to black, a red damage flash, night |
-| `offset` | `point` | `{0, 0}` | moves the layer, in render units: screen shake |
+| `offset` | `render_delta` | `{0, 0}` | moves the layer, in render units, fractions too: screen shake |
 | `scale` | `layer_scale` | 1 | scales about the pivot, per axis; a `float` scales both. 0 hides the layer |
 | `rotation_degrees` | `float` | 0 | turns clockwise about the pivot |
-| `pivot` | `optional<point>` | the centre | the centre of scale and rotation, from the top-left of the rectangle the layer lands on |
+| `pivot` | `optional<render_delta>` | the centre | the centre of scale and rotation, from the top-left of the rectangle the layer lands on |
 | `flip` | `flip_mode` | none | mirrors horizontally, vertically or both (not diagonally) |
 | `source` | `optional<rect>` | all of it | only this part of the layer |
-| `destination` | `optional<rect>` | in place | where the layer, or its source part, lands: stretched onto this rectangle |
+| `destination` | `optional<render_rect>` | in place | where the layer, or its source part, lands: stretched onto this rectangle |
 | `effects` | `vector<mesh_effect>` | none | mesh effects that bend the layer ([below](#effects)) |
 | `grid` | `optional<grid_size>` | from the layer's size | the cells of the effects' grid |
 
-**The order of the transforms.** The layer (or its `source` part) is put on its `destination`, or in place; then it is flipped, scaled and turned about the pivot, then moved by the offset; then the effects bend it. Positions and sizes are in render units, except `source` for a layer with a size of its own, which is in the layer's own pixels.
+**The order of the transforms.** The layer (or its `source` part) is put on its `destination`, or in place; then it is flipped, scaled and turned about the pivot, then moved by the offset; then the effects bend it. Positions and sizes are in render units, except `source` for a layer with a size of its own, which is in the layer's own pixels. `offset`, `pivot` and `destination` are floats, so a layer is placed, moved and animated by fractions of a unit; `source` is a `rect` of whole units.
 
 Some styles, each a few lines in `fixed_update()`:
 
@@ -243,11 +245,11 @@ style_of(m_world).tint = neutrino::color{v, v, v};
 style_of(m_world).scale = neutrino::layer_scale{1.0f, 1.0f - m_t};
 
 // A spin about the boat rather than the middle
-style_of(m_world).pivot = m_boat_at;                       // a neutrino::point, in render units
+style_of(m_world).pivot = m_boat_at;                       // a neutrino::render_delta: render units from the screen's top-left
 style_of(m_world).rotation_degrees = 360.0f * m_t;
 
 // A dialog sliding down from above the screen
-style_of(m_dialog).offset = neutrino::point{0, static_cast <int>(-200.0f * (1.0f - m_t))};
+style_of(m_dialog).offset = neutrino::render_delta{0.0f, -200.0f * (1.0f - m_t)};
 ```
 
 - **`opacity` fades colour as well as alpha**, so a layer of additive light fades too.
@@ -307,7 +309,7 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) ov
 
 ## UIs on layers
 
-`declare_ui(config)` (with the UI built in) declares a layer for a [Nuklear UI](../../tutorial/drawing/14-ui-panel.md), at its place in the declaration order, and draws the UI there after each `render()`. Its style moves, scales or fades the whole UI: `style_of(ui(m_ui).layer()).opacity = t`. The mouse is mapped through the layer's flat style fields, so a UI on a moved or scaled layer is still clicked where it shows. Effects are not undone for the mouse: a UI on a bent layer is clicked where the unbent layer would be.
+`declare_ui(config)` (with the UI built in) declares a layer for a [UI](../ui.md) ([Drawing tutorial, part 14](../../tutorial/drawing/14-ui-panel.md)), at its place in the declaration order, and draws the UI there after each `render()`. Its style moves, scales or fades the whole UI: `style_of(ui(m_ui).layer()).opacity = t`. The mouse is mapped through the layer's flat style fields, so a UI on a moved or scaled layer is still clicked where it shows. Effects are not undone for the mouse: a UI on a bent layer is clicked where the unbent layer would be.
 
 ---
 
@@ -325,7 +327,7 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) ov
 
 | Cost | When |
 |---|---|
-| a clear of the layer | at its first push in a frame (every-frame layers), and at `clear()` |
+| a clear of the layer | at its first push in a frame (every-frame layers), and at `clear()` or `clear(color)` |
 | a copy of the layer onto the picture | every frame it is combined; through a grid with effects |
 | a texture | while it holds content; an on-demand layer always |
 | a flush of the renderer's batch | at every push and pop |

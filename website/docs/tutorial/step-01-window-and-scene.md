@@ -183,8 +183,8 @@ namespace {
 
 } // namespace
 
-// NEUTRINO_MAIN macro expands to the platform entry point (e.g. main / WinMain / SDL_main)
-// and handles initializing the application instance.
+// NEUTRINO_MAIN defines SDL's application callbacks for one tutorial_app instance; SDL's main
+// header, included by <neutrino/entry_point.hh>, makes them the platform entry point.
 NEUTRINO_MAIN(tutorial_app)
 ```
 
@@ -269,7 +269,7 @@ These calls do not mutate the stack immediately inline; they post an event to th
 NEUTRINO_MAIN(tutorial_app)
 ```
 
-SDL3 requires managing platform-specific entry points (e.g. standard `main` on POSIX, `WinMain` on Windows, or custom lifecycle callbacks on Android/iOS/WebAssembly). `NEUTRINO_MAIN` handles this boilerplate transparently.
+A neutrino program runs through SDL3's four application callbacks (`SDL_AppInit`, `SDL_AppIterate`, `SDL_AppEvent`, `SDL_AppQuit`) instead of a `main` of its own. `NEUTRINO_MAIN` defines them for one static instance of `tutorial_app`, and SDL's main header, which `<neutrino/entry_point.hh>` includes, makes them the program's entry point on every platform SDL runs on. Include `<neutrino/entry_point.hh>` and write `NEUTRINO_MAIN` in exactly one source file of the program.
 
 ---
 

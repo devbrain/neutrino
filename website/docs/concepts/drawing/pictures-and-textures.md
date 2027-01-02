@@ -1,6 +1,6 @@
 ---
 title: Pictures and textures
-description: Drawing pictures — atlas pictures with draw_picture and quad_params (pivot, scale, flip, rotation, tint, crop, fit), sprites, and textures in their three kinds (fixed, streaming, target) — drawing into a texture with compose and WITH_TARGET, streaming CPU pixels, reading back, alpha modes, filtering and device resets.
+description: Drawing pictures — atlas pictures with draw_picture and quad_params (pivot, scale, flip, rotation, tint, crop, fit), sprites, and textures in their three kinds (fixed, streaming, target) — drawing into a texture with compose and WITH_TARGET, streaming CPU pixels with WITH_PIXELS, reading back, copying and masking images, alpha modes, filtering and device resets.
 ---
 
 # Pictures and textures
@@ -8,9 +8,11 @@ description: Drawing pictures — atlas pictures with draw_picture and quad_para
 A game draws two kinds of image:
 
 - **Pictures** are the game's art: one entry of an **atlas**, a set of images packed into GPU pages. A tile, a gem, a character's frame. Draw one with `draw_picture`, or a sprite's frame with `draw_sprite`.
-- **Textures** are GPU images the game handles itself: a backdrop loaded whole, a minimap drawn once, a canvas of pixels computed on the CPU. Draw one with `draw_texture`.
+- **Textures** are GPU images the game handles itself: a backdrop loaded whole, a minimap drawn once, video frames written from the CPU. Draw one with `draw_texture`.
 
 Both draw in render units into the current target, with the scene's [painter state](./painter.md#the-painter-state): its blend, clip and camera.
+
+Pixels the game computes itself, a plasma, a fire, a screen of palette entries, usually go on a **canvas**: pixels on the CPU that keep what is drawn on them, with shapes and text of their own and, on an indexed canvas, a palette. `present()` shows one. See [The canvas and palettes](./canvas.md).
 
 ---
 
@@ -21,9 +23,10 @@ An uploaded atlas is a `neutrino::atlas` (`<neutrino/video/atlas/atlas.hh>`). It
 **One image, one picture.** `load_picture()` (`<neutrino/video/atlas/picture_loader.hh>`) decodes an image file or its bytes, packs it into an atlas of its own and uploads it:
 
 ```cpp
-neutrino::atlas m_logo = neutrino::load_picture("assets/logo.png");   // its picture is address(0)
+neutrino::atlas m_logo = neutrino::load_picture(neutrino::program_folder() / "assets" / "logo.png");   // one picture: address(0)
 ```
 
+- `program_folder()` (`<neutrino/program_folder.hh>`) is the folder the program is in, so the file is found wherever the program is started from ([The program's folder](../game-files.md#the-programs-folder)).
 - It is filtered linearly when drawn at another size. Pixel art wants `texture_filter::nearest`: `load_picture(path, atlas_texture_format::automatic, texture_filter::nearest)`.
 - Each call uploads a new atlas; nothing is cached by path.
 - An image that cannot be read or decoded throws.
@@ -32,7 +35,7 @@ neutrino::atlas m_logo = neutrino::load_picture("assets/logo.png");   // its pic
 **A sheet, many pictures.** Cut a sheet into a bank of pictures, pack them into pages on the CPU, upload them:
 
 ```cpp
-const neutrino::image sheet = neutrino::load_image("assets/hero.png");
+const neutrino::image sheet = neutrino::load_image(neutrino::program_folder() / "assets" / "hero.png");
 neutrino::atlas m_hero = neutrino::atlas::create(
     neutrino::build_atlas(neutrino::slice_grid(sheet, {.cell = {16, 24}}, neutrino::anchor::bottom_centre)));
 // m_hero.address(i) is cell i, row by row; each is held by the middle of its bottom edge.
@@ -105,7 +108,7 @@ A `neutrino::texture` (`<neutrino/video/texture.hh>`) is a GPU image. It is one 
 | `texture_access` | Pixels come from | Made with | Typical use |
 |---|---|---|---|
 | `fixed` | an `image`, uploaded once | `texture::from_image(img)` | a backdrop, a title picture |
-| `streaming` | the CPU, rewritten as often as you like | `texture::create(size, texture_access::streaming)` | fire, plasma, a software canvas, video frames |
+| `streaming` | the CPU, rewritten as often as you like | `texture::create(size, texture_access::streaming)` | video frames, an emulator's screen: packed pixels, drawn as a texture |
 | `target` | the painter: draws land in it | `texture::create(size, texture_access::target)` | a minimap, baked scenery, a frame to bend |
 
 ```cpp
@@ -137,7 +140,7 @@ neutrino::draw_texture(tex, neutrino::render_rect{x, y, 32.0f, 32.0f},
 neutrino::draw_texture_quad(tex, {tl, tr, br, bl});
 ```
 
-`texture_draw_params` holds `src`, `flip` (not diagonal: use `draw_texture_quad` for that), `rotation_degrees`, `pivot` (in the destination's own pixels; unset, its centre) and `tint`. A texture keeps no blend of its own: it is drawn with the painter's blend mode. A texture cannot be drawn into itself.
+`texture_draw_params` holds `src`, `flip` (not diagonal: use `draw_texture_quad` for that), `rotation_degrees`, `pivot` (a `render_delta`: render units from the destination's top-left; unset, its centre) and `tint`. A texture keeps no blend of its own: it is drawn with the painter's blend mode. A texture cannot be drawn into itself.
 
 ### Drawing into a texture
 
@@ -166,13 +169,15 @@ neutrino::draw_texture(*m_minimap, neutrino::rect{470, 10, 160, 90});
 | `fill(colour)` | for an instant | to the colour |
 
 - **The previous target comes back** when the binding ends, also on an exception. Bindings nest.
+- **A scope from `bind()` can be moved**, to span separate calls: held in a `std::optional` member, say. A scope assigned one begun inside it takes over that one's texture: after `s = other.bind()` the draws land in `other`, and ending `s` binds what was bound before `s` began.
 - **Inside a layer**, binding a texture sends draws into it, and the layer is current again when the binding ends.
 - **The painter state is the scene's**: the colour, blend and clip set before apply inside, the clip in the texture's own coordinates.
 - **The camera follows the target**: `visible_world_bounds` and draws at a `world_pos` use the bound texture's size, so a world drawn into a minimap texture is centred on it.
+- **`WITH_TARGET` also takes a canvas**, and `canvas.bind()` returns a scope as `tex.bind()` does: the painter's shapes, lines and fills then draw on the canvas's CPU pixels, and pictures, textures and text throw there ([The painter](./painter.md#where-a-draw-goes)).
 
 ### Streaming pixels from the CPU
 
-A **streaming** texture is rewritten from the CPU: a fire effect, a plasma, an emulator's screen.
+A **streaming** texture is rewritten from the CPU: a fire effect, a plasma, an emulator's screen. A [canvas](./canvas.md) does the same with less code, as it keeps its pixels, draws shapes on them and, indexed, holds a palette; a streaming texture is the choice when the pixels must be a texture, drawn turned, through a mesh or onto four corners, or come packed, as video frames do.
 
 ```cpp
 m_fire = neutrino::texture::create(neutrino::dim{160, 100}, neutrino::texture_access::streaming);
@@ -180,9 +185,8 @@ m_fire = neutrino::texture::create(neutrino::dim{160, 100}, neutrino::texture_ac
 // Every pixel at once: width × height values, row by row, RGBA8888.
 m_fire->update(m_pixels);                                // std::span<const std::uint32_t>
 
-// Or in place: uploaded when the lock ends. Rows may be padded: index through row().
-{
-    neutrino::pixel_lock px = m_fire->lock();
+// Or in place: uploaded when the block ends. Rows may be padded: index through row().
+WITH_PIXELS(*m_fire, px) {
     for (int y = 0; y < px.height(); ++y) {
         std::span <std::uint32_t> row = px.row(y);
         for (int x = 0; x < px.width(); ++x) {
@@ -193,11 +197,31 @@ m_fire->update(m_pixels);                                // std::span<const std:
 neutrino::draw_texture(*m_fire, neutrino::rect{0, 0, 640, 400});   // stretched: 4 × 4 screen pixels each
 ```
 
+`WITH_PIXELS(tex, px)` is `lock()` as a block: `px` is the `pixel_lock`, which uploads the pixels when the block ends, also on `return` or an exception. `tex.lock()` returns the same lock, for a scope of your own. `WITH_PIXELS` takes a canvas too.
+
 Compute at a low resolution and stretch: a 160 × 100 effect is a sixteenth of the work of a 640 × 400 one, and nearest filtering keeps it crisp. `to_rgba32(colour)` packs a colour in the texture's default format.
 
 ### Reading pixels back
 
 `target.to_image()` reads a target texture back into an `image`, as straight colour (below). `save_bmp(image, path)` writes an image to disk. `screenshot()` reads the whole window: see [Scenes, pictures and transitions](./scene-pictures-and-transitions.md#taking-a-picture-of-the-screen). A read-back waits for the GPU: do it on a key press or at a save, not every frame.
+
+### Copying and masking images
+
+An `image` is move-only. `copy_image(img)` (`<neutrino/video/image/image.hh>`) makes an independent copy: the same size, format and pixels, a palette of its own with the same colours, and the same colour key, blend mode and modulation. It is how a game keeps an image and hands another on: a screenshot kept in memory for a texture's producer, say. Changing either afterwards leaves the other as it was. An empty image, or one whose format is not rows of whole pixels, throws.
+
+`make_bitmask(img, area)` (`<neutrino/video/image/bitmask.hh>`) makes the collision mask of a rectangle of an image: a bit for each pixel, set unless the pixel's alpha is 0 or it is the image's colour key. `a.overlaps(b, dx, dy)` tells whether two masks have a set bit in common with `b` placed `dx`, `dy` from `a`'s top-left: collision to the pixel.
+
+```cpp
+const neutrino::image sheet = neutrino::load_image(neutrino::program_folder() / "assets" / "hero.png");
+const neutrino::bitmask hero = neutrino::make_bitmask(sheet, neutrino::rect{0, 0, 16, 24});    // cell 0
+const neutrino::bitmask bat = neutrino::make_bitmask(sheet, neutrino::rect{16, 0, 16, 24});    // cell 1
+const bool hit = hero.overlaps(bat, bat_x - hero_x, bat_y - hero_y);
+```
+
+- **Masks are made on demand**; the engine keeps none. Make them once, where the pictures are loaded.
+- **An indexed image is read by index**: only the colour key's index is clear, also where another entry has its colour, and the palette is not read, so the mask holds after a palette swap.
+- **Any other image is converted whole at every call.** To mask many pictures of one sheet, cut it first (`slice_image`) and mask each picture.
+- An empty area, or one not inside the image, throws.
 
 ### Alpha modes
 
@@ -213,6 +237,7 @@ A GPU can lose its textures: a driver reset, a device change, a lost context on 
 | a fixed texture | the producer given to `texture::from_image(img, producer)` |
 | a target texture | its restorer, `on_lost(fn)` |
 | a streaming texture | its restorer if it has one; otherwise it stays empty until its owner writes it again |
+| a [canvas](./canvas.md) | its pixels, which it keeps on the CPU: they are uploaded again |
 | a layer | nothing: an every-frame layer is drawn again anyway, an on-demand one [`needs_redraw`](./layers.md#every-frame-or-on-demand) |
 
 ```cpp

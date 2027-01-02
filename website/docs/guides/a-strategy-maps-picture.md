@@ -117,9 +117,18 @@ void map_scene::draw_terrain() {
 
 - **Dragging pans the map** by the pointer's movement divided by the zoom; the arrow keys step a tile. Both move `m_cam.target` in `fixed_update()`.
 - **A click picks a tile** with `to_world_coords(in.pointer().render, m_cam)`.
-- **The same camera serves picking and drawing**, so they agree on where a tile is. (The map's layers have no size of their own; a world on a layer that has one needs the pointer mapped into its pixels first: see [The camera](../concepts/drawing/camera.md#between-world-and-screen).)
+- **The same camera serves picking and drawing**, so they agree on where a tile is. (The map's layers have no size of their own and are drawn in place. A world on a layer with a size of its own, or one its style places elsewhere, is picked with the scene's `world_under(layer, in.pointer().render, m_cam)`, which undoes the layer's placement first and gives nothing (`std::nullopt`) where the pointer is off the layer: see [The camera](../concepts/drawing/camera.md#between-world-and-screen).)
 
-Shapes take render coordinates, so the overlays convert a tile to a screen rectangle through the camera:
+Shapes take world positions too: at a `world_pos` or `world_bounds`, a fill, a line or a circle goes through the camera the scene set, as a picture does, its widths and radii in world pixels, times the zoom. So an overlay on the map is drawn at a tile's world area:
+
+```cpp
+neutrino::world_bounds map_scene::tile_area(int c, int r) {
+    const neutrino::world_pos tl{32.0f * static_cast <float>(c), 32.0f * static_cast <float>(r)};
+    return {tl, {tl.x + 32.0f, tl.y + 32.0f}};
+}
+```
+
+What keeps its size on the screen at any zoom — a bead with a number in it, a popup kept inside the window — is placed in render units, at the rectangle the camera shows the tile on:
 
 ```cpp
 neutrino::render_rect map_scene::tile_on_screen(int c, int r) const {
@@ -154,14 +163,14 @@ The texture is made `texture_access::streaming` and `set_filter(texture_filter::
 
 ### Movement range and the path
 
-The reachable tiles are tinted blue; the path is beads at the tile centres, each with the turn it is reached on:
+The reachable tiles are tinted blue, at their world areas; the path is beads at the tile centres on screen, each with the turn it is reached on:
 
 ```cpp
 WITH_LAYER(m_units) {
     neutrino::set_camera(m_cam);
     draw_armies();
     for (const auto& [c, r] : m_reachable) {
-        neutrino::draw_rect_fill(tile_on_screen(c, r), neutrino::color{60, 120, 255, 70});
+        neutrino::draw_rect_fill(tile_area(c, r), neutrino::color{60, 120, 255, 70});
     }
     for (const path_step& s : m_path) {
         const neutrino::render_rect t = tile_on_screen(s.col, s.row);
@@ -176,7 +185,7 @@ WITH_LAYER(m_units) {
 
 ### A pulsing selection
 
-A two-pixel border whose alpha breathes:
+A border two world pixels wide, along the tile's edge, whose alpha breathes:
 
 ```cpp
 void map_scene::draw_selection() {
@@ -184,9 +193,7 @@ void map_scene::draw_selection() {
     neutrino::line_params border;
     border.width = 2.0f;
     border.length_gradient = {neutrino::color{255, 230, 0, static_cast <std::uint8_t>(255.0f * pulse)}};
-    const neutrino::render_rect t = tile_on_screen(m_selected.x, m_selected.y);
-    neutrino::draw_rect(neutrino::rect{static_cast <int>(t.x), static_cast <int>(t.y),
-                                       static_cast <int>(t.w), static_cast <int>(t.h)}, border);
+    neutrino::draw_rect(tile_area(m_selected.x, m_selected.y), border);
 }
 ```
 

@@ -7,8 +7,8 @@ name: Documentation
 # That is the whole value of running this in CI -- the docs cross-link heavily, and those links
 # are exactly the kind of thing that rots silently.
 #
-# Publishing is deliberately not automated. Where (and whether) this site is hosted has not been
-# decided; when it is, that is a separate change and a deliberate one.
+# Publishing is deliberately not automated: the site is published by hand, with the API reference
+# (the neutrino_api_docs target) copied beside it at api/.
 
 on:
   push:

@@ -25,6 +25,7 @@ The full source is `tutorials/drawing/05_colors.cc`. The reference for everythin
 
 ## The two colour types
 
+{/* not an excerpt */}
 ```cpp
 #include <neutrino/video/color.hh>
 
@@ -43,8 +44,9 @@ constexpr std::array palette{
     neutrino::colors::gold,         neutrino::colors::lime_green, neutrino::colors::forest_green,
     // ...
 };
-
+// ...
 if (in.pressed(neutrino::key::right)) m_from = (m_from + 1) % palette.size();
+// ...
 if (in.pressed(neutrino::key::up))    m_to = (m_to + 1) % palette.size();
 ```
 
@@ -99,6 +101,7 @@ Premultiplied colours are what premultiplied blend modes and many image pipeline
 swatch(x, y,        cell - 2, half, palette[i]);
 swatch(x, y + half, cell - 2, half, palette[i].to_grayscale());
 
+// A tick whose length is the luminance, 0..255 mapped onto the cell width.
 const int tick = palette[i].luminance() * (cell - 2) / 255;
 ```
 

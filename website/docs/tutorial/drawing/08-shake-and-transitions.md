@@ -99,13 +99,12 @@ Key 1 starts a hit; `m_hit` counts down the seconds left of it. The reach of the
 // The hit: the picture jumps about, less and less, and is red at first.
 const float reach = 7.0f * m_hit / hit_time;
 std::uniform_real_distribution <float> jump(-reach, reach);
-const neutrino::point offset{static_cast <int>(std::lround(jump(m_rng))),
-                             static_cast <int>(std::lround(jump(m_rng)))};
+const neutrino::render_delta offset{jump(m_rng), jump(m_rng)};
 const float red = smooth((m_hit - (hit_time - flash_time)) / flash_time);
 const color tint = neutrino::colors::white.mix(hit_red, red);
 ```
 
-The offset is chosen in `fixed_update()`, which runs at a fixed rate, so the shake is the same however fast the screen refreshes. `m_rng` is a `std::mt19937` with a fixed seed, 42, so a run shakes the same way every time.
+The offset is a `render_delta`, two floats, so each jump keeps its fraction: the picture moves by fractions of a render unit too. It is chosen in `fixed_update()`, which runs at a fixed rate, so the shake is the same however fast the screen refreshes. `m_rng` is a `std::mt19937` with a fixed seed, 42, so a run shakes the same way every time.
 
 ### Step 3: The transition
 
@@ -116,11 +115,11 @@ Keys 2 and 3 start a transition when none is running. `transition_progress()` tu
 const float p = transition_progress();
 neutrino::layer_scale scale{};
 float rotation = 0.0f;
-std::optional <neutrino::point> pivot;     // unset: the centre of the screen
+std::optional <neutrino::render_delta> pivot;     // unset: the centre of the screen
 if (m_spin) {
     scale = neutrino::layer_scale{1.0f - p};
     rotation = 540.0f * p;
-    pivot = neutrino::point{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
+    pivot = neutrino::render_delta{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
 } else {
     // A line first, the height going to almost nothing; then a dot.
     const float collapse = std::min(p / 0.6f, 1.0f);
@@ -129,7 +128,7 @@ if (m_spin) {
 }
 ```
 
-`layer_scale` holds a scale per axis: `layer_scale{sx, sy}`, or one float for both. A scale is finite and not negative, and 0 hides the layer; mirroring is done by the style's `flip`, not by −1. The spin's pivot is in render units: the sail is 12 world pixels above the waterline, and a world pixel is two render units.
+`layer_scale` holds a scale per axis: `layer_scale{sx, sy}`, or one float for both. A scale is finite and not negative, and 0 hides the layer; mirroring is done by the style's `flip`, not by −1. The spin's pivot is a `render_delta`, a distance in render units from the top-left of the rectangle the layer is drawn onto: the sail is 12 world pixels above the waterline, and a world pixel is two render units.
 
 ### Step 4: The same move for both layers
 
@@ -155,7 +154,7 @@ for (const neutrino::layer_id id : {m_scenery, m_world}) {
 
 How the compositor places a layer from its style:
 
-- **The fields**: `offset` moves the layer, in render units, after scaling and turning. `tint` multiplies its colour. `scale` is per axis. `rotation_degrees` turns it clockwise about the pivot. `pivot` is the point scale and rotation are about, in render units from the top-left of the rectangle the layer is drawn onto; unset, that rectangle's centre.
+- **The fields**: `offset` moves the layer, in render units, fractions too, after scaling and turning. `tint` multiplies its colour. `scale` is per axis. `rotation_degrees` turns it clockwise about the pivot. `pivot` is the point scale and rotation are about, in render units, fractions too, from the top-left of the rectangle the layer is drawn onto; unset, that rectangle's centre. Both are `render_delta`s and must be finite.
 - **The rectangle the layer is drawn onto** is the whole screen here: a layer that mirrors the picture lands on its own pixels, and a layer with a size of its own is stretched over the render area. The engine scales that rectangle about the pivot, moves it by the offset, and draws it with the angle and the pivot, and with the flip, which mirrors the picture inside its rectangle.
 - **Several layers move as one** when they get the same style and are drawn onto the same rectangle: the same pivot is then the same point for both. That the world has 320 × 180 pixels of its own makes no difference. A compositor that draws pieces of layers onto different rectangles must give each piece its own pivot; part 12 shows how.
 - **What is left uncovered** where the shrunken or turned layers no longer cover the screen is not drawn: the scene's picture is transparent there, and the window shows black.

@@ -1,6 +1,6 @@
 ---
 title: The camera
-description: Drawing a world larger than the screen — the camera as painter state, world positions and how they reach the screen, following and zooming, parallax planes that line up, culling with visible_world_bounds, picking with to_world_coords, and HUD labels that follow world objects.
+description: Drawing a world larger than the screen — the camera as painter state, world positions and how they reach the screen, pictures, shapes, lines and text drawn at world positions, following and zooming, parallax planes that line up, culling with visible_world_bounds, picking with to_world_coords and world_under, and labels that follow world objects.
 ---
 
 # The camera
@@ -26,21 +26,24 @@ The camera holds no smoothing, no bounds and no shake: the game moves `target` a
 
 | Position | Goes through the camera | For |
 |---|---|---|
-| `world_pos` | yes | the world: tiles, characters, items |
-| `point`, `render_pos` | no | the screen: the HUD, menus, a cursor |
+| `world_pos`, `world_bounds` | yes | the world: tiles, characters, items, range rings |
+| `point`, `rect`, `render_pos`, `render_rect` | no | the screen: the HUD, menus, a cursor |
 
 ```cpp
 void render() override {
     neutrino::set_camera(m_cam);
     neutrino::draw_sprite(m_hero_pos, m_hero);                                         // a world_pos: through the camera
+    neutrino::draw_circle(m_tower_pos, 48.0f, neutrino::colors::red);                  // a world_pos: 48 world pixels, times the zoom
     neutrino::draw_rect_fill(neutrino::rect{12, 12, 200, 16}, neutrino::colors::black);   // a rect: the screen
 }
 ```
 
 So the world and a HUD can share a layer and a camera, with nothing switched in between.
 
-- **A world position `p` lands at `(p − target) × zoom + size / 2`**, where `size` is the render size of the target being drawn — the layer, or a bound texture — read at the draw. The draw's scale is multiplied by the zoom, then the pixel snap applies as for any position.
-- **`draw_picture` and `draw_sprite` take a `world_pos`**; the shape primitives do not. To draw a shape in the world, convert its points with `to_render_coords` (below).
+- **A world position `p` lands at `(p − target) × zoom + size / 2`**, where `size` is the render size of the target being drawn — the layer, or a bound texture or canvas — read at the draw. A picture's or a sprite's scale is multiplied by the zoom, then the pixel snap applies as for any position.
+- **Pictures, sprites, shapes, lines and text take a `world_pos`**: `draw_picture`, `draw_sprite`, `draw_point`, `draw_line` and its `_aa`, `_thick`, `_dashed` and `_dotted` forms, `draw_arrow`, `draw_cross`, `draw_circle`, `draw_circle_fill`, `draw_triangle`, `draw_triangle_fill`, `draw_line` with `line_params`, `draw_polyline`, `fill_polygon` and `draw_text`. `draw_rect` and `draw_rect_fill` take a `world_bounds`, and so does `draw_rect` with `line_params`. Textures, geometry, meshes and curves take render positions only: convert their points with `to_render_coords` (below).
+- **Shapes scale with the zoom; text does not.** Sizes, radii, arrow heads, widths and the line style's dash, gap, spacing and offset are times the zoom, so a world drawn at zoom 2 is the world at zoom 1 scaled. A call without a width draws one world pixel wide — zoom render pixels — and widths and pattern lengths are never under one render pixel, so a world zoomed out keeps its lines. Text at a `world_pos` lands where the camera shows its position, at the font's own size whatever the zoom.
+- **A `world_pos` names a world pixel**, as a render position names a render pixel: a line runs through the centres of the world pixels it joins. The corners of an area — a `world_bounds`, the points of `fill_polygon` — are corners, where the camera puts them.
 - **A draw at a `world_pos` with no camera set throws.**
 - **Each scene has its own camera**, saved and restored with the rest of the painter state, and none until it sets one. A zoom that is not finite and positive, or a target that is not finite, throws at `set_camera`.
 
@@ -156,17 +159,23 @@ Two functions convert through a camera without drawing:
 Both read the size of the bound target, as drawing does: in `render()`, the layer being drawn; elsewhere, the render size. They take the camera as an argument, so `fixed_update()` can use them without the painter state.
 
 :::note[A world on a layer with a size of its own, or on part of the screen]
-Outside `render()` both functions centre the camera on the middle of the render area. A world drawn on a layer with [a size of its own](./layers.md#a-resolution-of-its-own) — 320 × 180 under a 640 × 360 screen — or on a view placed on part of the screen is centred on the middle of that layer. There, convert by hand: take the pointer into the layer's pixels, then step from the layer's middle:
+Outside `render()` both functions centre the camera on the middle of the render area. A world drawn on a layer with [a size of its own](./layers.md#a-resolution-of-its-own) — 320 × 180 under a 640 × 360 screen — or on a layer its style places elsewhere, such as a split-screen view on its `destination`, is centred on the middle of that layer. There, pick with the scene's `world_under(layer, p, camera)`: it undoes the layer's style as the default compositor draws it — source, destination, flip, scale, rotation, pivot, offset — and then the camera, with the layer's size:
 
 ```cpp
-// m_world is 320 × 180, stretched over the 640 × 360 screen: one layer pixel per two units.
-const float qx = mouse.x / 2.0f;                       // the pointer in the layer's pixels
-const float qy = mouse.y / 2.0f;
-const neutrino::world_pos under{m_cam.target.x + (qx - 160.0f) / m_cam.zoom,
-                                m_cam.target.y + (qy - 90.0f) / m_cam.zoom};
+// m_world = declare_layer({.size = neutrino::dim{320, 180}}), stretched over the 640 × 360 screen;
+// mouse: the pointer's render_pos
+if (const std::optional <neutrino::world_pos> under = world_under(m_world, mouse, m_cam)) {
+    select_at(*under);
+}
 ```
 
-For a view with a `destination`, subtract the destination's corner first, and scale by the layer's size over the destination's. Clamp such a camera with the layer's size, as `visible_world_bounds` does inside `WITH_LAYER`.
+- **It gives nothing off the layer**: outside the part of it drawn (its `source`, or all of it), or anywhere while a scale of 0 hides it.
+- **On a layer drawn as it is**, it gives what `to_world_coords` gives. The base layer may be named.
+- **Mesh effects are not undone**: on a bent layer it picks where the unbent layer would be.
+- **Call it in `fixed_update()` or `handle_event()`**, or in `render()` outside a layer with a size of its own: `p` is read against the bound target, as the layer's style is.
+- It is a protected member of `base_scene`, as `style_of` is: the layers are the scene's.
+
+Clamp such a camera with the layer's size, as `visible_world_bounds` does inside `WITH_LAYER`.
 :::
 
 **Picking.** The pointer arrives in render units (the input snapshot's mouse position, or an event's point through `to_render_coords`); the world point under it is what a click picks:
@@ -177,7 +186,14 @@ const int tile_x = static_cast <int>(std::floor(under.x / tile));
 const int tile_y = static_cast <int>(std::floor(under.y / tile));
 ```
 
-**Labels that follow the world.** A name over a character, a damage number over an enemy, drawn in screen space so the text keeps its size whatever the zoom:
+**Labels that follow the world.** A name over a character, a damage number over an enemy: `draw_text` at a `world_pos` puts the text where the camera shows that position, at the font's own size whatever the zoom, so the label stays readable:
+
+```cpp
+neutrino::draw_text(m_enemy_pos - neutrino::world_delta{0.0f, 24.0f}, m_name, m_font,
+                    {.align = neutrino::text_align::center});    // its top centre 24 world pixels above
+```
+
+The 24 world pixels grow with the zoom; the text does not. For a gap that stays the same on screen, step from `to_render_coords(m_enemy_pos, m_cam)` in render units and draw at a `point`:
 
 ```cpp
 const neutrino::render_pos at = neutrino::to_render_coords(m_enemy_pos, m_cam);

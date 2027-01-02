@@ -5,7 +5,7 @@ description: Recipes for a health bar that drains behind a lagging damage bar, p
 
 # HUD and text
 
-A HUD is what a game draws over its world to tell the player how things stand: bars, counters, labels, messages. Each recipe here is a few draw calls in `render()` over numbers the game keeps in `fixed_update()`; the ones that must stay on top of a moving world, or be kept between frames, go on a [layer](../concepts/drawing/layers.md) of their own. Read [The painter](../concepts/drawing/painter.md) and [Text](../concepts/drawing/text.md) first. Where a recipe reacts to the game, the program that took its screenshot drove it from a timer, marked "the demo" in the code.
+A HUD is what a game draws over its world to tell the player how things stand: bars, counters, labels, messages. Each recipe here is a few draw calls in `render()` over numbers the game keeps in `fixed_update()`; the ones that must stay on top of a moving world, or be kept between frames, go on a [layer](../concepts/drawing/layers.md) of their own. Read [The painter](../concepts/drawing/painter.md) and [Text](../concepts/drawing/text.md) first. Each recipe is a program in the repository, in `tutorials/howto/hud_and_text/`, and its code blocks are excerpts of that program: a line `// ...` stands for what a block leaves out. Where a recipe reacts to the game, a timer in the program stands in for the game, marked "the demo" in the code.
 
 | Recipe | What you get | Tools |
 |---|---|---|
@@ -17,7 +17,7 @@ A HUD is what a game draws over its world to tell the player how things stand: b
 | [Blink a message and count up a bonus](#blink-a-message-and-count-up-a-bonus) | GET READY blinking; time left turning into score | timers in `fixed_update` |
 | [Give text a shadow or an outline, and align it](#give-text-a-shadow-or-an-outline-and-align-it) | readable text over a busy picture; text aligned in a box and in columns | `draw_text`, `text_params`, `measure` |
 
-Every scene here runs on a 640 × 360 screen; `screen_w` and `screen_h` are that size. The fonts are the built-in VGA font, `neutrino::font::create(neutrino::bios_font::vga_8x16)`: a font needs a running application, so it is a member of the scene. The pictures come from the tutorials' sprite sheet, `tutorials/assets/arcade_platformer.png` in the repository, loaded as `assets/arcade_platformer.png`.
+Every scene here runs on a 640 × 360 screen; `screen_w` and `screen_h`, in `screen.hh` beside the programs, are that size. The fonts are the built-in VGA font, `neutrino::font::create(neutrino::bios_font::vga_8x16)`: a font needs a running application, so it is a member of the scene. The engine builds in more, made the same way: the other two BIOS fonts and 136 fonts of DOS libraries and programs, such as `neutrino::font::create(neutrino::xlib_font::var6x8)`, a proportional face 8 rows high; [Text](../concepts/drawing/text.md) lists them. The pictures come from the tutorials' sprite sheet, `tutorials/assets/arcade_platformer.png` in the repository, shipped in an `assets` folder beside the program and loaded from `neutrino::program_folder() / "assets"` ([The program's folder](../concepts/game-files.md#the-programs-folder)).
 
 ---
 
@@ -94,7 +94,8 @@ The scene draws a boss bar, a player bar and two rows of pips:
 ```cpp
 class health_bar_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
             const float s = dt.count();
             m_boss.advance(s);
             m_player.advance(s);
@@ -111,41 +112,55 @@ class health_bar_scene final : public neutrino::base_scene {
                 ++m_hits;
             }
             fire_and_reload(s);
+            // A bar whose trail has run out fills up again, so the demo goes on.
+            if (m_boss.trail <= 0.0f) {
+                m_boss = energy_bar{};
+            }
+            if (m_player.trail <= 0.0f) {
+                m_player = energy_bar{};
+            }
         }
 
         void render() override {
             neutrino::draw_rect_fill(neutrino::rect{0, 0, screen_w, screen_h}, neutrino::color{44, 52, 78});
             draw_boss();
-            neutrino::draw_text(neutrino::point{40, 28}, "KRYPTON BOSS", m_font, {.color = neutrino::color{250, 214, 140}});
-            draw_energy_bar(neutrino::render_rect{40.0f, 48.0f, 560.0f, 18.0f}, m_boss, neutrino::color{214, 40, 52});
+            neutrino::draw_text(neutrino::point{40, 28}, "KRYPTON BOSS", m_font,
+                                {.color = neutrino::color{250, 214, 140}});
+            draw_energy_bar(neutrino::render_rect{40.0f, 48.0f, 560.0f, 18.0f}, m_boss,
+                            neutrino::color{214, 40, 52});
 
             neutrino::draw_text(neutrino::point{40, 268}, "HEALTH", m_font);
-            draw_energy_bar(neutrino::render_rect{40.0f, 288.0f, 200.0f, 14.0f}, m_player, neutrino::color{60, 200, 110});
+            draw_energy_bar(neutrino::render_rect{40.0f, 288.0f, 200.0f, 14.0f}, m_player,
+                            neutrino::color{60, 200, 110});
             neutrino::draw_text(neutrino::point{280, 268}, "LIVES", m_font);
-            draw_pips(neutrino::point{280, 288}, neutrino::dim{14, 14}, 4, 5, m_lives, 0.0f, neutrino::color{240, 90, 110});
+            draw_pips(neutrino::point{280, 288}, neutrino::dim{14, 14}, 4, 5, m_lives, 0.0f,
+                      neutrino::color{240, 90, 110});
             neutrino::draw_text(neutrino::point{420, 268}, "AMMO", m_font);
-            draw_pips(neutrino::point{420, 284}, neutrino::dim{6, 22}, 3, 12, m_ammo, m_reload, neutrino::color{250, 200, 70});
+            draw_pips(neutrino::point{420, 284}, neutrino::dim{6, 22}, 3, clip, m_ammo, m_reload,
+                      neutrino::color{250, 200, 70});
         }
 
     private:
-        // draw_boss() and fire_and_reload(): the demo's egg and gun, trimmed.
-
+        static constexpr int clip = 12;   // the rounds the gun holds
+        // ... draw_boss() and fire_and_reload(): the demo's egg and gun.
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         energy_bar m_boss;
         energy_bar m_player;
         int m_lives = 3;
-        int m_ammo = 12;
-        float m_reload = 0.0f;
+        int m_ammo = clip;
+        float m_reload = 0.0f;       // 0..1 of the round being loaded
         bool m_reloading = false;
-        float m_gun = 0.0f;
-        float m_clock = 0.0f;
+        float m_gun = 0.0f;          // seconds since the last shot
+        float m_clock = 0.0f;        // seconds since the last hit
         std::size_t m_hits = 0;
 };
 ```
 
+The full source is `tutorials/howto/hud_and_text/health_bar.cc`; `neutrino_howto 11` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
-- `std::max(health, ...)` keeps the trail from going below the health, and a heal pulls it up at once with the health.
+- `std::max(health, ...)` keeps the trail from sliding below the health. After a heal it pulls the trail up with the health once the hold is over; until then the health bar covers it.
 - Tune the feel with two numbers: how long the trail holds (0.4 s here) and how fast it slides (half the bar a second).
 - `color::mix` blends all four channels; `on * 1.4f` brightens a colour and saturates at 255, and leaves alpha alone.
 - Over a scrolling or shaking world, draw the bars on a HUD layer declared after the world's, so they stay put and on top. [Layers](../concepts/drawing/layers.md) explains the order.
@@ -154,7 +169,7 @@ class health_bar_scene final : public neutrino::base_scene {
 
 ## Show a cooldown as a pie that fills
 
-![Four round ability icons Q, W, E and R: Q full and glowing, the others filled clockwise from twelve o'clock to different amounts over a dark disc. Below them four square icons under a dark shadow that unwinds clockwise, with the seconds left in the corner.](/img/howto/hud-and-text/cooldown.png)
+![Four round ability icons Q, W, E and R: Q full and glowing, the others filled clockwise from twelve o'clock to different amounts over a dark disc. Below them the same four as square icons: Q plain, the other three under a dark shadow that unwinds clockwise, with the seconds left in the corner.](/img/howto/hud-and-text/cooldown.png)
 
 **The problem.** An ability that has been used must wait before it can be used again, and its icon should show how long: the familiar clockwise sweep.
 
@@ -193,7 +208,8 @@ struct ability {
 
 class cooldown_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
             m_time += dt.count();
             for (ability& a : m_abilities) {
                 a.left = std::max(0.0f, a.left - dt.count());
@@ -240,7 +256,8 @@ class cooldown_scene final : public neutrino::base_scene {
                                 {.color = neutrino::color{20, 20, 30}, .align = neutrino::text_align::center,
                                  .scale = 2.0f});
             if (a.left > 0.0f) {
-                const neutrino::render_pos centre{icon.x + icon.w / 2.0f, icon.y + icon.h / 2.0f};
+                const neutrino::render_rect box = neutrino::to_render_rect(icon);
+                const neutrino::render_pos centre{box.x + box.w / 2.0f, box.y + box.h / 2.0f};
                 neutrino::painter_state s = neutrino::get_painter_state();
                 s.clip = icon;
                 WITH_STATE(s) {
@@ -260,14 +277,16 @@ class cooldown_scene final : public neutrino::base_scene {
             {"E", 4.0f, 2.9f, neutrino::color{120, 220, 120}},
             {"R", 8.0f, 7.0f, neutrino::color{220, 110, 230}},
         }};
-        std::array <float, 4> m_idle{};
+        std::array <float, 4> m_idle{};   // seconds each has been ready
         float m_time = 0.0f;
 };
 ```
 
+The full source is `tutorials/howto/hud_and_text/cooldown.cc`; `neutrino_howto 12` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
-- `draw_circle_fill` takes a centre and radius in whole pixels; `fill_polygon(ellipse(...))` draws a disc at any position and size.
+- `draw_circle_fill` rounds its centre and radius to whole pixels; `fill_polygon(ellipse(...))` draws a disc at any position and size.
 - The curve functions return points within `curve_tolerance` (a quarter pixel) of the true circle: a few dozen points for these sizes, so a pie is a few dozen triangles.
 - To fill counter-clockwise instead, end the pie at twelve o'clock: `fill_pie(c, r, 1.0f - charged, 1.0f, ...)`.
 - `WITH_STATE(s)` puts the caller's state back after the block, so the clip ends with it.
@@ -289,7 +308,8 @@ The digits are pictures: ten 8 × 8 cells of the sheet, cut with `slice_image`, 
 ```cpp
 // The digits of the sheet: 0-5 in a row at (0, 144), 6-9 in the row below, 8 x 8 each.
 [[nodiscard]] neutrino::image_atlas digit_pictures() {
-    const neutrino::image sheet = neutrino::load_image("assets/arcade_platformer.png");
+    const neutrino::image sheet =
+        neutrino::load_image(neutrino::program_folder() / "assets" / "arcade_platformer.png");
     std::array <neutrino::rect, 10> cells;
     for (int d = 0; d < 10; ++d) {
         cells[static_cast <std::size_t>(d)] = neutrino::rect{(d % 6) * 8, 144 + d / 6 * 8, 8, 8};
@@ -309,7 +329,8 @@ class score_scene final : public neutrino::base_scene {
             m_score += points;
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
             m_time += dt.count();
             // The demo: a timer stands in for the game's scoring.
             m_clock += dt.count();
@@ -358,7 +379,8 @@ class score_scene final : public neutrino::base_scene {
         void draw_world() {
             neutrino::draw_rect_fill(neutrino::rect{0, 0, screen_w, screen_h}, neutrino::color{40, 70, 110});
             for (int i = 0; i < 12; ++i) {
-                const float x = std::fmod(static_cast <float>(i) * 61.0f + m_time * (30.0f + 7.0f * static_cast <float>(i)),
+                const float speed = 30.0f + 7.0f * static_cast <float>(i);   // render units a second
+                const float x = std::fmod(static_cast <float>(i) * 61.0f + m_time * speed,
                                           static_cast <float>(screen_w + 40)) - 20.0f;
                 neutrino::draw_circle_fill(neutrino::render_pos{x, 90.0f + 19.0f * static_cast <float>(i)}, 10.0f,
                                            neutrino::color{240, 200, 90});
@@ -382,6 +404,8 @@ class score_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/hud_and_text/score.cc`; `neutrino_howto 13` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The scene keeps what the HUD shows now (`m_drawn_score`) and compares. With several values, keep them in a struct with a defaulted `operator==` and compare the whole struct.
@@ -397,31 +421,33 @@ class score_scene final : public neutrino::base_scene {
 
 **The problem.** A hit shows its damage as a number that jumps out of the target, rises and fades. The number belongs to a place in the world, so it must follow the camera, but it should not grow with the camera's zoom.
 
-**The idea.** Keep each number with the *world* position it rose from and its age. Draw it on a HUD layer at `to_render_coords(p.at, m_cam)`: where the camera shows that world point now. The rise is added in render units, after the projection, so a number rises the same distance at any zoom, and the text keeps its own size because a draw at a `point` does not go through the camera.
+**The idea.** Keep each number with the *world* position it rose from and its age. Draw it on a HUD layer at `to_render_coords(p.at, m_cam)`: where the camera shows that world point now. The rise is added in render units, after the projection, so a number rises the same distance at any zoom, and the text keeps its own size because a draw at a `point` does not go through the camera. `draw_text` at a `world_pos` keeps the font's size too, but a rise added there is in world pixels and grows with the zoom.
 
 - The rise slows as it goes: `1 - (1 - t)²` is fast at first and flat at the end.
 - The fade is the alpha of the text's colour: `text_params::color` multiplies the glyphs, alpha included.
 - A shadow, the same text one font pixel down and right in black, keeps it readable over the sky and the grass.
 - Ages advance in `fixed_update()`, and `std::erase_if` drops the numbers that are done.
 
-**The code.** The world the numbers float over, shared with the next recipe:
+**The code.** The world the numbers float over, in `creatures.hh`, which the next recipe shares:
 
 ```cpp
 // Three pictures of the sheet, held by their feet: a ghost, a pumpkin, a berry.
-[[nodiscard]] neutrino::image_atlas creature_pictures() {
-    const neutrino::image sheet = neutrino::load_image("assets/arcade_platformer.png");
+[[nodiscard]] inline neutrino::image_atlas creature_pictures() {
+    const neutrino::image sheet =
+        neutrino::load_image(neutrino::program_folder() / "assets" / "arcade_platformer.png");
     const std::array <neutrino::rect, 3> cells{{{96, 0, 16, 16}, {144, 0, 16, 16}, {144, 64, 16, 16}}};
     return neutrino::build_atlas(neutrino::slice_image(sheet, cells, neutrino::anchor::bottom_centre));
 }
 
-[[nodiscard]] neutrino::atlas load_creatures() {
+[[nodiscard]] inline neutrino::atlas load_creatures() {
     return neutrino::atlas::create(creature_pictures(), neutrino::atlas_texture_format::automatic,
                                    neutrino::texture_filter::nearest, creature_pictures);
 }
 
-constexpr float ground_y = 200.0f;   // world pixels
+inline constexpr float ground_y = 200.0f;   // world pixels
 
-void draw_ground(const neutrino::camera& cam) {
+// The grass from the ground line down, where the camera shows it.
+inline void draw_ground(const neutrino::camera& cam) {
     const neutrino::render_pos top = neutrino::to_render_coords(neutrino::world_pos{0.0f, ground_y}, cam);
     neutrino::draw_rect_fill(neutrino::render_rect{0.0f, top.y, static_cast <float>(screen_w), screen_h - top.y},
                              neutrino::color{70, 110, 60});
@@ -452,7 +478,8 @@ class floating_numbers_scene final : public neutrino::base_scene {
                                 critical ? 2.0f : 1.0f});
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
             for (popup& p : m_popups) {
                 p.age += dt.count();
             }
@@ -512,7 +539,9 @@ class floating_numbers_scene final : public neutrino::base_scene {
         neutrino::atlas m_sheet = load_creatures();
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         neutrino::camera m_cam{.target = neutrino::world_pos{160.0f, 175.0f}, .zoom = 3.0f};
-        std::array <neutrino::world_pos, 3> m_creatures{{{110.0f, ground_y}, {160.0f, ground_y}, {210.0f, ground_y}}};
+        std::array <neutrino::world_pos, 3> m_creatures{{{110.0f, ground_y},
+                                                         {160.0f, ground_y},
+                                                         {210.0f, ground_y}}};
         std::vector <popup> m_popups;
         float m_time = 0.0f;
         float m_clock = 0.0f;
@@ -520,11 +549,14 @@ class floating_numbers_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/hud_and_text/floating_numbers.cc`, its world in `creatures.hh` beside it; `neutrino_howto 14` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `to_render_coords` reads the size of the target bound at the call: the layer being drawn inside `render()`, the render size elsewhere. For a layer of its own size, call it inside that layer's `WITH_LAYER`, as here.
-- `draw_text` takes a `point`, whole render pixels, so the position is rounded once with `std::lround`.
-- Keep text scales whole for a pixel font: 2 doubles every font pixel, 1.5 would make uneven ones.
+- `draw_text` at a `point` puts the text on whole render pixels, so the position is rounded once with `std::lround`.
+- A label that stays on its world point without rising, such as a price over an item, needs no conversion: `draw_text(p.at, p.text, m_font, {.align = neutrino::text_align::center})` draws it at the `world_pos`, through the camera `render()` set for the world, at the font's own size.
+- Keep text scales whole for a pixel font: 2 doubles every font pixel, 1.5 would make uneven ones. An antialiased scalable font, such as a TrueType one, takes any scale: its text is drawn again from the face at the scaled size, so it stays sharp.
 - Many hits in one place stack their numbers on top of each other. A small sideways offset per hit, as the demo does, or a rise that starts above the last number, spreads them.
 
 ---
@@ -541,7 +573,7 @@ class floating_numbers_scene final : public neutrino::base_scene {
 - `render_size()` is the size of the screen in render units: 640 × 360 here, whatever the window.
 - The margin leaves room for the arrow, so it never pokes past the edge.
 
-**The code.** `load_creatures()`, `ground_y` and `draw_ground()` are those of the previous recipe.
+**The code.** `load_creatures()`, `ground_y` and `draw_ground()` come from `creatures.hh`, the previous recipe's world.
 
 ```cpp
 struct walker {
@@ -552,12 +584,14 @@ struct walker {
 
 class name_plate_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
-            // The demo: the camera follows the middle walker; the others wander off.
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
+            // The demo: the camera follows the middle walker; the others wander off and back.
             m_time += dt.count();
-            m_walkers[0].feet.x = 120.0f - 90.0f * m_time;
+            const float wander = 150.0f * std::sin(m_time * 0.5f);
+            m_walkers[0].feet.x = 120.0f - wander;
             m_walkers[1].feet.x = 160.0f + 20.0f * std::sin(m_time * 1.3f);
-            m_walkers[2].feet.x = 200.0f + 25.0f * m_time;
+            m_walkers[2].feet.x = 200.0f + wander;
             m_cam.target = neutrino::world_pos{m_walkers[1].feet.x, 175.0f};
         }
 
@@ -617,6 +651,8 @@ class name_plate_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/hud_and_text/name_plate.cc`; `neutrino_howto 15` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The same clamp keeps any popup inside the screen: a menu opened at the pointer, a tooltip, a speech bubble. [Panels and menus](./panels-and-menus.md) flips a tooltip below its target when there is no room above.
@@ -642,7 +678,8 @@ class name_plate_scene final : public neutrino::base_scene {
 ```cpp
 class blink_and_count_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
             m_ready_time += dt.count();
             if (m_time_left > 0) {
                 // Remaining time becomes score at a fixed rate, whatever the frame rate.
@@ -652,6 +689,10 @@ class blink_and_count_scene final : public neutrino::base_scene {
                     --m_time_left;
                     m_score += points_per_second;
                 }
+            }
+            // The demo: six seconds in, the message and the count start again.
+            if (m_ready_time >= 6.0f) {
+                start();
             }
         }
 
@@ -673,7 +714,8 @@ class blink_and_count_scene final : public neutrino::base_scene {
             neutrino::draw_text(neutrino::point{320, 126}, "LEVEL COMPLETE", m_font,
                                 {.color = neutrino::color{250, 214, 140}, .align = neutrino::text_align::center,
                                  .scale = 2.0f});
-            const neutrino::color time_colour = m_time_left < 10 ? neutrino::color{240, 70, 70} : neutrino::colors::white;
+            const neutrino::color time_colour = m_time_left < 10 ? neutrino::color{240, 70, 70}
+                                                                 : neutrino::colors::white;
             neutrino::draw_text(neutrino::point{200, 180}, "TIME", m_font, {.scale = 2.0f});
             neutrino::draw_text(neutrino::point{440, 180}, std::to_string(m_time_left), m_font,
                                 {.color = time_colour, .align = neutrino::text_align::right, .scale = 2.0f});
@@ -685,14 +727,26 @@ class blink_and_count_scene final : public neutrino::base_scene {
     private:
         static constexpr float bonus_step = 1.0f / 30.0f;   // 30 seconds of time a second
         static constexpr int points_per_second = 50;
+        static constexpr int level_time = 87;      // seconds left when the level ends
+        static constexpr int level_score = 12400;  // the score then
+
+        // GET READY from the start, and the count from the level's end.
+        void start() {
+            m_ready_time = 0.0f;
+            m_time_left = level_time;
+            m_score = level_score;
+            m_bonus_clock = 0.0f;
+        }
 
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         float m_ready_time = 0.0f;
-        int m_time_left = 87;
-        int m_score = 12400;
+        int m_time_left = level_time;
+        int m_score = level_score;
         float m_bonus_clock = 0.0f;
 };
 ```
+
+The full source is `tutorials/howto/hud_and_text/blink_and_count.cc`; `neutrino_howto 16` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -713,7 +767,7 @@ class blink_and_count_scene final : public neutrino::base_scene {
 
 - **Shadow:** once down and right, then the text. Two draws.
 - **Outline:** at the eight neighbours, then the text. Nine draws.
-- One font pixel is `scale` render units: 3 for text drawn three times its size.
+- One font pixel of a bitmap font is `scale` render units: 3 for text drawn three times its size. An antialiased scalable font is drawn again at the scaled size and has no font pixels to move by; `scale` render units still give a shadow and an outline that grow with the text.
 
 Alignment is `text_params::align`. At a point, the point holds the text: its `x` is the left edge of the text, its centre or its right edge, and `y` its top. In a box, `draw_text(rect, ...)` wraps the text to the box's width and aligns each line within it. To centre the block from top to bottom, `measure` it with the same width and move it down by half the space left.
 
@@ -722,16 +776,17 @@ Alignment is `text_params::align`. At a point, the point holds the text: its `x`
 ```cpp
 class text_effects_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards.
         }
 
         void render() override {
             draw_busy_backdrop();
 
-            // A drop shadow: the text in black one font pixel down and right, then the text.
             const neutrino::text_params title{.color = neutrino::color{255, 214, 90},
                                               .align = neutrino::text_align::center, .scale = 3.0f};
             neutrino::draw_text(neutrino::point{110, 24}, "PLAIN", m_font, title);
+            // A drop shadow: the text in black one font pixel down and right, then the text.
             draw_text_shadowed(neutrino::point{320, 24}, "SHADOW", title);
             // An outline: the text in a dark colour at the eight neighbours, then the text.
             draw_text_outlined(neutrino::point{530, 24}, "OUTLINE", title, neutrino::color{40, 10, 60});
@@ -747,14 +802,15 @@ class text_effects_scene final : public neutrino::base_scene {
             }
 
             // A table: names left-aligned, numbers right-aligned on one edge.
-            const std::array <std::pair <std::string_view, int>, 3> rows{{{"ACE", 125000}, {"ZED", 98250}, {"KIT", 7400}}};
+            const std::array <std::pair <std::string_view, int>, 3> rows{
+                {{"ACE", 125000}, {"ZED", 98250}, {"KIT", 7400}}};
             const neutrino::rect table{180, 236, 280, 96};
             neutrino::draw_rect_fill(table, neutrino::color{0, 0, 0, 190});
             for (std::size_t i = 0; i < rows.size(); ++i) {
                 const int y = table.y + 12 + static_cast <int>(i) * 26;
                 neutrino::draw_text(neutrino::point{table.x + 16, y}, rows[i].first, m_font);
-                neutrino::draw_text(neutrino::point{table.x + table.w - 16, y}, std::to_string(rows[i].second), m_font,
-                                    {.align = neutrino::text_align::right});
+                neutrino::draw_text(neutrino::point{table.x + table.w - 16, y}, std::to_string(rows[i].second),
+                                    m_font, {.align = neutrino::text_align::right});
             }
         }
 
@@ -790,10 +846,11 @@ class text_effects_scene final : public neutrino::base_scene {
             const neutrino::dim size = neutrino::measure(text, m_font, p, inner.w);
             neutrino::draw_rect_fill(box, neutrino::color{0, 0, 0, 190});
             neutrino::draw_rect(box, neutrino::color{140, 150, 190});
-            neutrino::draw_text(neutrino::rect{inner.x, inner.y + (inner.h - size.height) / 2, inner.w, size.height},
-                                text, m_font, p);
+            const neutrino::rect block{inner.x, inner.y + (inner.h - size.height) / 2, inner.w, size.height};
+            neutrino::draw_text(block, text, m_font, p);
         }
 
+        // Sixteen stripes, 40 units wide, blue and grey in turn.
         void draw_busy_backdrop() {
             for (int i = 0; i < 16; ++i) {
                 const auto shade = static_cast <std::uint8_t>(60 + (i % 2) * 50);
@@ -805,6 +862,8 @@ class text_effects_scene final : public neutrino::base_scene {
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
 };
 ```
+
+The full source is `tutorials/howto/hud_and_text/text_effects.cc`; `neutrino_howto 17` opens it, and Escape goes back to the cards.
 
 **Notes.**
 

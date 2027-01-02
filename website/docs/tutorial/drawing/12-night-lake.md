@@ -216,23 +216,23 @@ The compositor starts each frame from a camera: the hit's offset and tint, the t
 // What moves the whole picture in a frame: the hit's shake and flash, the transition's
 // scale and turn.
 struct camera {
-    neutrino::point offset{};
+    neutrino::render_delta offset{};
     color tint{neutrino::colors::white};
     neutrino::layer_scale scale{};
     float rotation{0.0f};
-    neutrino::point pivot{screen_w / 2, screen_h / 2};
+    neutrino::render_pos pivot{screen_w / 2, screen_h / 2};
 
     // @p s, a style that gives a piece of a layer and where it lands (source and
     // destination), moved by the camera (IN NEUTRINO). A style's pivot is measured from
     // its destination's corner, so each piece gets the camera's pivot from its own
     // corner: then the pieces turn and scale about the same point, as one picture.
     [[nodiscard]] layer_style moved(layer_style s) const {
-        const rect& dest = s.destination.value();
-        s.offset = neutrino::point{s.offset.x + offset.x, s.offset.y + offset.y};
+        const neutrino::render_rect& dest = s.destination.value();
+        s.offset += offset;
         s.tint = modulate(s.tint, tint);
         s.scale = scale;
         s.rotation_degrees = rotation;
-        s.pivot = neutrino::point{pivot.x - dest.x, pivot.y - dest.y};
+        s.pivot = pivot - neutrino::render_pos{dest.x, dest.y};
         return s;
     }
 };
@@ -247,7 +247,16 @@ struct camera {
 | `scale`, `rotation_degrees` | the camera's |
 | `pivot` | the camera's pivot minus the top-left of the piece's destination |
 
-The last line is the whole trick. A `layer_style`'s `pivot` is measured, in render units, from the top-left of the rectangle the piece is drawn onto: its `destination`. Every piece has a different destination, so each gets its own pivot, and all of them name the same point of the screen. That is why `moved()` needs a destination: even a layer drawn whole names one (`.destination = screen`). Delete the pivot line and press T. The first T is a TV off, which only scales: each piece squashes towards its own centre, and the picture falls apart into slats. Press T again for a spin, the only transition that turns (`camera_of` sets a rotation only `if (t.spin)`): each piece now also turns about its own centre.
+The last line is the whole trick. A `layer_style`'s `pivot` is measured, in render units, from the top-left of the rectangle the piece is drawn onto: its `destination`. Every piece has a different destination, so each gets its own pivot, and all of them name the same point of the screen. That is why `moved()` needs a destination: even a layer drawn whole names one, `whole_screen`:
+
+```cpp
+// Where a layer drawn whole lands: a destination is a render_rect, floats.
+constexpr neutrino::render_rect whole_screen = to_render_rect(screen);
+```
+
+`screen` is the screen's `rect`, of whole numbers, and `to_render_rect` turns it into the `render_rect` a destination takes. The camera is in render units and floats as well: its `offset` is a `render_delta`, a distance, and its `pivot` a `render_pos`, a point of the screen. One position minus another is the `render_delta` between them, the type of a style's `pivot`.
+
+Delete the pivot line and press T. The first T is a TV off, which only scales: each piece squashes towards its own centre, and the picture falls apart into slats. Press T again for a spin, the only transition that turns (`camera_of` sets a rotation only `if (t.spin)`): each piece now also turns about its own centre.
 
 `camera_of()` builds the camera of a frame:
 
@@ -260,7 +269,7 @@ The last line is the whole trick. A `layer_style`'s `pivot` is measured, in rend
     if (t.spin) {
         cam.scale = neutrino::layer_scale{1.0f - p};
         cam.rotation = 540.0f * p;
-        cam.pivot = neutrino::point{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
+        cam.pivot = neutrino::render_pos{screen_w / 2, 2 * (waterline - 12)}; // the boat's sail
     } else {
         const float collapse = std::min(p / 0.6f, 1.0f);
         const float shrink = std::clamp((p - 0.6f) / 0.4f, 0.0f, 1.0f);
@@ -291,11 +300,11 @@ struct band {
 void draw_band(composition& c, layer_id id, const band& b, const camera& cam, layer_style look = {}) {
     const int right_part = screen_w - b.scroll;
     look.source = rect{b.scroll, b.from_y, right_part, b.rows};
-    look.destination = rect{b.shift, b.to_y, right_part, b.rows};
+    look.destination = to_render_rect(rect{b.shift, b.to_y, right_part, b.rows});
     c.draw_layer(id, cam.moved(look));
     if (b.scroll > 0) {
         look.source = rect{0, b.from_y, b.scroll, b.rows};
-        look.destination = rect{b.shift + right_part, b.to_y, b.scroll, b.rows};
+        look.destination = to_render_rect(rect{b.shift + right_part, b.to_y, b.scroll, b.rows});
         c.draw_layer(id, cam.moved(look));
     }
 }
@@ -324,14 +333,15 @@ void compose(composition& c) const {
         draw_world_reflection(c, cam);
     }
     draw_world(c, cam);
-    c.draw_layer(m_sparks, cam.moved({.blend = neutrino::blend_mode::add, .destination = screen}));
+    c.draw_layer(m_sparks, cam.moved({.blend = neutrino::blend_mode::add, .destination = whole_screen}));
     if (m_sunset_fade.level > 0.0f) {
         c.draw_layer(m_sunset, cam.moved({.blend = neutrino::blend_mode::mod,
-                                          .opacity = m_sunset_fade.level, .destination = screen}));
+                                          .opacity = m_sunset_fade.level, .destination = whole_screen}));
     }
     if (m_vignette_fade.level > 0.0f) {
         c.draw_layer(m_vignette, cam.moved({.blend = neutrino::blend_mode::mul,
-                                            .opacity = m_vignette_fade.level, .destination = screen}));
+                                            .opacity = m_vignette_fade.level,
+                                            .destination = whole_screen}));
     }
     c.draw_layer(m_hud);                        // as it is: it neither shakes nor turns
 }
@@ -356,7 +366,7 @@ void compose(composition& c) const {
            const int d = to_y - horizon;
            layer_style look = water_look(d);
            look.source = rect{0, waterline - 1 - row, world_w, 1};
-           look.destination = rect{ripple(d), to_y, screen_w, 2};
+           look.destination = to_render_rect(rect{ripple(d), to_y, screen_w, 2});
            c.draw_layer(m_world, cam.moved(look));
        }
    }
@@ -368,7 +378,7 @@ void compose(composition& c) const {
 
 4. **The light and the grade:** the sparks (`add`), then the sunset (`mod`) and the vignette (`mul`), the last two only while their opacity is above 0. Draw the sunset before the sparks and the fireflies keep their green in the orange light.
 
-5. **The HUD,** as it is: not through the camera, so it neither shakes nor turns. Draw it with `c.draw_layer(m_hud, cam.moved({.destination = screen}))` instead and it shakes and spins with the picture.
+5. **The HUD,** as it is: not through the camera, so it neither shakes nor turns. Draw it with `c.draw_layer(m_hud, cam.moved({.destination = whole_screen}))` instead and it shakes and spins with the picture.
 
 A frame draws about ten quads with everything off, and about a thousand with the haze and the reflections on: 500 for the hazed scenery, 380 for the reflections, 180 for the hazed world. Each is a copy of part of a texture, and nothing is drawn into the layers again. Turn on the haze and the reflections, press T, and the thousand pieces move as one picture.
 

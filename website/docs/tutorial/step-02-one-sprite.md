@@ -47,6 +47,7 @@ Here is the complete source code for Step 2, located in `tutorials/02_one_sprite
 #include <neutrino/video/sprite/sprite_instance.hh>
 
 #include <neutrino/entry_point.hh>
+#include <neutrino/program_folder.hh>
 #include <neutrino/video/color.hh>
 
 #include <chrono>
@@ -71,21 +72,10 @@ namespace {
     // Visual scale factor for pixel-art sprites.
     constexpr float sprite_scale = 2.0f;
 
-    // Helper function to resolve asset paths across build and run environments.
+    // The build copies the tutorials' assets beside the program, into assets/
+    // (tutorials/CMakeLists.txt), so they are found wherever the program runs from.
     [[nodiscard]] std::filesystem::path asset_path(const std::string& filename) {
-#ifdef NEUTRINO_TUTORIAL_ASSET_DIR
-        auto p = std::filesystem::path{NEUTRINO_TUTORIAL_ASSET_DIR} / filename;
-        if (std::filesystem::exists(p)) {
-            return p;
-        }
-#endif
-        if (std::filesystem::exists("tutorials/assets/" + filename)) {
-            return "tutorials/assets/" + filename;
-        }
-        if (std::filesystem::exists("assets/" + filename)) {
-            return "assets/" + filename;
-        }
-        return filename;
+        return neutrino::program_folder() / "assets" / filename;
     }
 
     // =========================================================================
@@ -230,7 +220,17 @@ const neutrino::image_bank pictures =
 
 `load_image` decodes the PNG into an `image`: CPU pixels, no GPU involved. `slice_grid` cuts it into a grid of 32 × 32 cells, row by row, and `count = 3` keeps the first three: the player's walk in the top row. The result is an `image_bank`, a numbered list of pictures. `slice_grid` also takes a `margin` round the sheet and a `spacing` between cells, for sheets laid out as Tiled describes a tileset; `slice_image` cuts rectangles you list instead, as [Step 3](./step-03-moving-with-keyboard.md) does.
 
-`asset_path` is the tutorial's own helper. CMake bakes the tutorials' asset folder into the program (`NEUTRINO_TUTORIAL_ASSET_DIR`), so it runs from any working directory.
+`asset_path` is the tutorial's own helper:
+
+```cpp
+// The build copies the tutorials' assets beside the program, into assets/
+// (tutorials/CMakeLists.txt), so they are found wherever the program runs from.
+[[nodiscard]] std::filesystem::path asset_path(const std::string& filename) {
+    return neutrino::program_folder() / "assets" / filename;
+}
+```
+
+The sheet ships beside the program. `tutorials/CMakeLists.txt` copies the tutorials' assets, the files of `tutorials/assets` it lists in `NEUTRINO_TUTORIALS_ASSETS`, into an `assets` folder next to the programs: `build/bin/assets`, or `build/bin/<config>/assets` with a multi-config generator such as Visual Studio's. It copies a changed file again, and every tutorial that loads them depends on the target that copies them, `neutrino_tutorials_assets`. `neutrino::program_folder()`, from `<neutrino/program_folder.hh>`, is the folder of the program's executable (in a macOS bundle, its resources), not the current folder, so the helper finds the sheet whatever folder the program is started from. A game ships its data the same way; see [the program's folder](../concepts/game-files.md#the-programs-folder).
 
 ### 2. The bottom-centre pivot
 

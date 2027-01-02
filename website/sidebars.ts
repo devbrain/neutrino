@@ -12,7 +12,8 @@ import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
  * Five sections, deliberately distinct in kind:
  *   Get started -- the shortest path from nothing to a running window.
  *   Tutorials   -- narrow paths: the Platformer builds one game end to end, the Drawing series
- *                  walks through the drawing API part by part.
+ *                  walks through the drawing API part by part, the Simplex track writes two
+ *                  one-class programs on a screen of CPU pixels.
  *   Concepts    -- the wide explanation, entered from either of the above.
  *   Guides      -- how to plan with the concepts: a whole game's picture, and case studies.
  *   How-to      -- one common task each, solved with its code and a screenshot.
@@ -69,6 +70,16 @@ const sidebars: SidebarsConfig = {
             'tutorial/drawing/layer-effects-and-transitions',
           ],
         },
+        {
+          type: 'category',
+          label: 'Simplex',
+          collapsed: false,
+          link: {type: 'doc', id: 'tutorial/simplex/index'},
+          items: [
+            'tutorial/simplex/starfield',
+            'tutorial/simplex/intro',
+          ],
+        },
       ],
     },
     {
@@ -93,6 +104,7 @@ const sidebars: SidebarsConfig = {
             'concepts/drawing/painter',
             'concepts/drawing/shapes-and-lines',
             'concepts/drawing/pictures-and-textures',
+            'concepts/drawing/canvas',
             'concepts/drawing/text',
             'concepts/drawing/colour-and-blending',
             'concepts/drawing/camera',
@@ -102,7 +114,12 @@ const sidebars: SidebarsConfig = {
             'concepts/drawing/scene-pictures-and-transitions',
           ],
         },
+        'concepts/game-files',
         'concepts/player-files',
+        'concepts/audio',
+        'concepts/physics',
+        'concepts/ui',
+        'concepts/simplex',
       ],
     },
     {

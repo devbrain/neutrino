@@ -29,9 +29,11 @@ That makes two jobs cheap:
 - **A picture used many times.** Draw it once, then copy it: each copy is one textured rectangle, however many calls the picture took to draw.
 - **A small picture of something big.** A minimap draws the whole level, scaled down. Drawing it once into a small texture, and again only when the level changes, leaves one copy a frame.
 
-### A texture or a layer
+### A texture, a layer or a canvas
 
-A [layer](../../concepts/drawing/layers.md) is a texture too, but one the engine owns: it is as big as the screen (or the size you give it), it belongs to one scene, and the scene's compositor draws it in place. An on-demand layer keeps its picture between frames and tells you when to draw it again. So:
+A [layer](../../concepts/drawing/layers.md) is a texture too, but one the engine owns: it is as big as the screen (or the size you give it), it belongs to one scene, and the scene's compositor draws it in place. An on-demand layer keeps its picture between frames and tells you when to draw it again.
+
+A [canvas](../../concepts/drawing/canvas.md) (`rgba_canvas`, `indexed_canvas`) is a picture whose pixels are on the CPU. The program sets them itself, with the canvas's own calls or with the painter's shapes inside `WITH_TARGET(canvas)`, and they stay until it changes them; `present()` shows the canvas on the GPU target bound then. An indexed canvas holds palette entries, so a change to its palette recolours what is drawn without drawing it again. So:
 
 | You want | Use |
 |---|---|
@@ -39,6 +41,7 @@ A [layer](../../concepts/drawing/layers.md) is a texture too, but one the engine
 | a picture drawn many times, at different places, sizes, turns or tints | a target texture |
 | a small picture to draw in a corner, such as a minimap | a target texture |
 | a picture shared by several scenes | a target texture |
+| pixels the program sets one by one, or colours changed through a palette | a canvas |
 
 This program draws its backdrop every frame: a sky, 200 stars, two rows of hills and the ground strip are cheap, and part 6 shows how to keep them in a layer.
 
@@ -127,31 +130,48 @@ void bake_minimap(neutrino::texture& t) const {
 }
 ```
 
-The program calls it in three places:
+The program calls it in three places: in `on_enter()`, when the scene starts; in `fixed_update()`, when Space makes new land; and, through `on_lost`, as the restorer the engine calls after a reset. Each call is behind `if (m_minimap)`, because the texture may not have been made:
 
 ```cpp
-// When the scene starts:
-bake_minimap(*m_minimap);
-m_minimap->on_lost([this](neutrino::texture& t) { bake_minimap(t); });
-
-// When Space makes new land:
-m_land = make_land(++m_seed);
-bake_minimap(*m_minimap);
+// 2. The minimap: drawn again when the land changes, or the GPU loses it. The
+//    restorer draws the land the program has when the reset comes.
+m_minimap = neutrino::texture::create(minimap_size, neutrino::texture_access::target);
+if (m_minimap) {
+    bake_minimap(*m_minimap);
+    m_minimap->on_lost([this](neutrino::texture& t) { bake_minimap(t); });
+}
+// ...
+if (in.pressed(neutrino::key::space)) {
+    m_land = make_land(++m_seed);
+    if (m_minimap) {
+        bake_minimap(*m_minimap);
+    }
+}
 ```
 
-and the engine calls it as the restorer after a reset. Each time it draws `m_land` as it is then: that is what makes the restorer bring back the land you see, whichever it is.
+Each time it draws `m_land` as it is then: that is what makes the restorer bring back the land you see, whichever it is.
 
 Every frame, the texture is drawn into its corner and the blips over it. The blips move, so they are not part of the texture:
 
 ```cpp
-neutrino::draw_texture(*m_minimap, minimap_place);
-for (const flight& f : flights) {
-    neutrino::draw_circle_fill(on_minimap(position_of(f)), 1.5f, f.tint);
+/// The baked minimap in its corner, then the blips, drawn every frame over it.
+void draw_minimap() const {
+    if (!m_minimap) {
+        return;
+    }
+    neutrino::draw_texture(*m_minimap, minimap_place);
+    const auto on_minimap = [](render_pos p) {
+        return render_pos{static_cast <float>(minimap_place.x) + p.x / minimap_scale,
+                          static_cast <float>(minimap_place.y) + p.y / minimap_scale};
+    };
+    for (const flight& f : flights) {
+        neutrino::draw_circle_fill(on_minimap(position_of(f)), 1.5f, f.tint);
+    }
+    neutrino::draw_circle_fill(on_minimap(m_ship), 2.0f, neutrino::colors::lime_green);
 }
-neutrino::draw_circle_fill(on_minimap(m_ship), 2.0f, neutrino::colors::lime_green);
 ```
 
-`minimap_place` is as big as the texture, so the minimap is drawn 1:1.
+`minimap_place` is as big as the texture, so the minimap is drawn 1:1. `on_minimap` takes a position on the screen to the same place on the minimap: divided by `minimap_scale`, 5, and moved to the minimap's corner.
 
 ---
 

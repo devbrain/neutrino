@@ -1,6 +1,6 @@
 ---
 title: Shapes and lines
-description: Every shape the painter draws — points, lines, rectangles, circles, arrows and crosses; wide lines and polylines with gradients, ends and corners; curves; filled polygons; and triangles with a colour per corner — and the pixel rules behind them.
+description: Every shape the painter draws — points, lines, rectangles, circles, triangles, arrows and crosses; wide lines and polylines with gradients, ends and corners; curves; filled polygons; shapes at world positions; and triangles with a colour per corner — and the pixel rules behind them.
 ---
 
 # Shapes and lines
@@ -9,11 +9,11 @@ The painter draws shapes in three families, from the simplest to the most genera
 
 | Family | Header | For |
 |---|---|---|
-| **Primitives** | `<neutrino/video/painter/primitives.hh>` | bars, boxes, markers, debug drawing: one-pixel and thick lines, rectangles, circles, arrows, crosses |
+| **Primitives** | `<neutrino/video/painter/primitives.hh>` | bars, boxes, markers, debug drawing: one-pixel and thick lines, rectangles, circles, triangles, arrows, crosses |
 | **Wide lines and fills** | `<neutrino/video/painter/draw_lines.hh>`, `draw_curves.hh` | lines of any width with gradients and shaped ends and corners, curves, filled polygons |
 | **Triangles** | `<neutrino/video/painter/draw_geometry.hh>` | anything else: triangles with a colour at each corner, plain or textured |
 
-All of them draw in render units into the current target, with the scene's [painter state](./painter.md#the-painter-state): its blend, clip and, for lines, its line style. [Drawing tutorial, part 1](../../tutorial/drawing/01-primitives-and-ui.md) draws a HUD from primitives, and [part 13](../../tutorial/drawing/13-lines-curves-and-fills.md) a board of lasers, gems and a Bézier beam.
+All of them draw in render units into the current target, with the scene's [painter state](./painter.md#the-painter-state): its blend, clip and, for lines, its line style. The primitives, wide lines and fills also take [world positions](#shapes-in-the-world), through the camera, and draw on a [canvas](./canvas.md) bound with `WITH_TARGET(canvas)`, on the CPU; `draw_geometry` and lines whose colour changes need a GPU target. [Drawing tutorial, part 1](../../tutorial/drawing/01-primitives-and-ui.md) draws a HUD from primitives, and [part 13](../../tutorial/drawing/13-lines-curves-and-fills.md) a board of lasers, gems and a Bézier beam.
 
 ---
 
@@ -25,6 +25,7 @@ neutrino::draw_rect_fill(neutrino::rect{12, 12, 80, 16}, neutrino::colors::fores
 neutrino::draw_rect(neutrino::rect{10, 10, 120, 20}, neutrino::colors::white);             // its border
 neutrino::draw_arrow(neutrino::point{50, 50}, neutrino::point{80, 20}, 8, 30.0f, 1.5f, neutrino::colors::orange);
 neutrino::draw_cross(neutrino::point{50, 50}, 4, 1.0f, neutrino::colors::white);
+neutrino::draw_triangle_fill(neutrino::point{100, 40}, neutrino::point{108, 52}, neutrino::point{92, 52}, neutrino::colors::gold);
 ```
 
 | Call | Draws | Forms |
@@ -39,13 +40,15 @@ neutrino::draw_cross(neutrino::point{50, 50}, 4, 1.0f, neutrino::colors::white);
 | `draw_rect_fill` | a filled rectangle | as `draw_rect` |
 | `draw_circle` | a circle's outline | `(x, y, radius)`, a `circle`, a `render_pos` centre and a radius |
 | `draw_circle_fill` | a filled disc | as `draw_circle` |
+| `draw_triangle` | a triangle's outline: the pixels nearest the lines between its corner pixels, each drawn once | `(x1, y1, x2, y2, x3, y3)`, three `point`s, three `render_pos` |
+| `draw_triangle_fill` | a filled triangle: its outline's pixels and all they enclose, each drawn once | as `draw_triangle` |
 | `draw_arrow` | a line with a head: `head_size` long, `head_angle` degrees to each side, `thickness` wide | two points or a `line` |
 | `draw_cross` | an X: two diagonals spanning a `size` × `size` square, `thickness` wide | a centre |
 
 - **Every call has a form with a trailing `color`** that draws in it for this call only, and one without that draws in the draw colour.
 - **`(x1, y1, x2, y2)` forms take two corners**; the `rect` forms take a position and a size.
-- **`draw_line`, `draw_line_thick`, `draw_arrow` and `draw_cross` follow the [line style](./painter.md#the-line-style)**: solid, dashed or dotted. `draw_line_dashed` and `draw_line_dotted` dash one line regardless of it.
-- **Circles are whole pixels**: their centre and radius are rounded, whatever the [pixel snap](./painter.md#coordinates). For smooth circles at fractions, fill an `ellipse` (below).
+- **`draw_line`, `draw_line_thick`, `draw_arrow` and `draw_cross` follow the [line style](./painter.md#the-line-style)**: solid, dashed or dotted, starting `offset` pixels into the pattern. `draw_line_dashed` and `draw_line_dotted` dash one line regardless of it, from the start of their pattern; `draw_rect` and `draw_triangle` are solid.
+- **Circles and triangles are whole pixels**: a circle's centre and radius and a triangle's corners are rounded, whatever the [pixel snap](./painter.md#coordinates). For smooth circles at fractions, fill an `ellipse` (below); for a triangle at fractions, `fill_polygon` its corners. Equal corners draw one pixel, and corners on one line the line between the outer two.
 - **A `rect` is position and size**: `rect{x, y, w, h}`. `draw_rect_fill(rect{0, 0, 640, 360})` fills a 640 × 360 screen.
 
 ---
@@ -84,7 +87,7 @@ neutrino::draw_line(neutrino::point{20, 40}, neutrino::point{300, 40}, beam);   
 - **Ends** (of an open line and of every dash): `flat` at the end pixels' outer edges; `extended`, square, half the width past the end points; `round`, a half disc.
 - **Corners**: `sharp`, `cut` or `round`. A sharp corner narrower than `cut_angle` is cut, so narrow angles make no long spikes.
 - **Blended once.** The pieces of a line never overlap at its corners, so a translucent line is equally translucent everywhere, except where it crosses itself, or turns sharply on a segment shorter than it is wide.
-- **The line style applies.** Dashed, the polyline is cut into dashes counted along its whole length and round its corners, each dash with the line's ends; dotted, it is dots as wide as the line.
+- **The line style applies.** Dashed, the polyline is cut into dashes counted along its whole length and round its corners, from `offset` pixels into the pattern, each dash with the line's ends; dotted, it is dots as wide as the line.
 - **`draw_rect(r, p)`** draws through the border pixels `draw_rect(r)` draws, closed and clockwise, so its `width_gradient` runs from the outside in, and a wider line grows to both sides.
 - **One call, one draw.** All its triangles, dashes included, reach the renderer together.
 - A width that is not positive and finite, a `cut_angle` outside 0–180, or a point that is not finite throws.
@@ -145,9 +148,28 @@ void fill_polygon(std::span<const render_pos> points, const color& c);
 
 ---
 
+## Shapes in the world
+
+Every primitive has a form at world positions, `world_pos` points and `world_bounds` areas, and so do `draw_line`, `draw_polyline` and `draw_rect` with a `line_params`, and `fill_polygon`. They go through the scene's [camera](./camera.md), as a picture at a `world_pos` does, so overlays on a map need no conversion:
+
+```cpp
+neutrino::draw_rect(neutrino::world_bounds{{96, 64}, {128, 96}}, neutrino::colors::yellow);   // a tile's border
+neutrino::draw_circle(m_tower, 48.0f, neutrino::colors::red);                                  // a range of 48 world pixels
+neutrino::draw_arrow(m_unit, m_goal, 8.0f, 30.0f, 2.0f, neutrino::colors::white);              // an order, 2 world pixels thick
+```
+
+- **Lengths scale with the zoom.** Sizes, radii, head sizes, widths and the line style's lengths and offset are in world pixels, times the zoom, so the world at zoom 2 is the world at zoom 1 scaled.
+- **Never thinner than a pixel.** A call without a width draws one world pixel wide: zoom render pixels, and never less than one, so a zoomed-out world keeps its lines; up to zoom 1 it is its one-pixel render form. A given width is width × zoom, at least one pixel, and so are the line style's lengths.
+- **A `world_pos` names the world pixel whose top-left it is**, as a render position names a render pixel, and lines run through the centres of the world pixels they join. A `world_bounds` is its `min` and `max` corners: `draw_rect_fill` fills the area, `draw_rect` draws its border one world pixel wide inside it.
+- **Past zoom 1, a triangle is world pixels**: those of the triangle at zoom 1, each a square zoom render pixels across. `draw_line_aa` is anti-aliased up to zoom 1, and past it a line one world pixel wide, as `draw_line`.
+- **What throws:** a scene that has set no camera (`set_camera()`), a width or a pattern length that is not positive and finite, a size or a radius that is not finite or is negative, and what the render forms refuse.
+- `draw_geometry` has no world form: its vertices are render positions. Text at a world position keeps its own size ([Text](./text.md#drawing-text)).
+
+---
+
 ## Triangles
 
-Under all of these is `draw_geometry`: triangles with a colour at each corner, interpolated across, untextured or showing an atlas picture or a texture.
+Wide lines, polylines and polygon fills are drawn as triangles, the kind `draw_geometry` draws: triangles with a colour at each corner, interpolated across, untextured or showing an atlas picture or a texture. For one triangle in one colour on whole pixels, `draw_triangle_fill` ([above](#primitives)) is enough; `draw_geometry` takes fractions, colours per corner, pictures and many triangles in one draw.
 
 ```cpp
 const std::array <neutrino::vertex, 3> tri{{

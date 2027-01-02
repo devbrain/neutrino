@@ -29,7 +29,7 @@ when needed, then calls `event(e)`:
 - The default `event(e)` dispatches scene transitions and forwards other events to the
   top scene's `handle_event(e)`, and on down through scenes with `passes_input`. Overriding it replaces that dispatch; call
   `application::event(e)` explicitly if you also want the default behavior.
-- The default `resize_scene(size)` calls the active scene's `on_resize(size)`. An override
+- The default `resize_scene(size)` calls the active scene's and the pinned scene's `on_resize(size)`. An override
   replaces this notification. Scene activation delivers an initial size separately;
   an application without scenes can query `render_size()` in `ready()`.
 - In the default event and resize hooks, an exception from a scene is logged and
@@ -38,7 +38,7 @@ when needed, then calls `event(e)`:
 
 Simplex runs one scene of its own: events and resizes reach it through the default hooks and
 are ignored there. It hands each frame's snapshot to `on_update()` once, after the global
-actions took their presses, and lets SDL presentation scale its fixed canvas.
+actions took their presses, and lets SDL presentation scale its fixed screen.
 
 ```mermaid
 flowchart TD
@@ -47,11 +47,12 @@ flowchart TD
     Size -- Yes --> Resize["resize_scene(size)"]
     Resize --> Event["event(e)"]
     Size -- No --> Event
-    Resize -. "default" .-> SceneResize["Active scene: on_resize(size)"]
+    Resize -. "default" .-> SceneResize["Active and pinned scenes: on_resize(size)"]
     Event -. "default" .-> Actions["Scene transitions / top scene: handle_event(e)"]
     Track --> Sample["Once per frame: capture input_snapshot"]
-    Sample -. "Simplex" .-> Simplex["on_update(frame_dt, input)<br/>once per frame, with its edges"]
-    Sample --> Update["Fixed-step scheduler"]
+    Sample --> Global["Global actions fire, take their presses"]
+    Global -. "Simplex" .-> Simplex["on_update(frame_dt, input)<br/>once per frame, with its edges"]
+    Global --> Update["Fixed-step scheduler"]
     Update --> Steps["0..N scene fixed_update calls<br/>Only the first substep receives edges"]
 ```
 
@@ -135,8 +136,10 @@ The default scene scheduler therefore delivers edges to **one substep**:
 - **Later substeps** get `input.without_edges()`: `pressed`, `released`, and wheel movement
   are cleared; held state, axes, modifiers, and pointer position remain available.
 - **A frame that runs no substep** keeps its edges and wheel movement for the next substep
-  that runs, which gets them added to its own frame's snapshot. A display faster than the
-  simulation has such frames: at 144 Hz with the default 120 Hz simulation, one frame in six.
+  that runs, which gets them added to its own frame's snapshot. Such frames come when frames
+  come faster than the simulation: with `target_fps` above 120, or 0 on a fast display, at 144 frames
+  a second with the default 120 Hz simulation, one frame in six. The default `target_fps`, 60,
+  gives every frame at least one substep.
 
 Edges kept over several frames add up. A key pressed in one frame and released in the next
 arrives as `pressed` and `released`, not `held`, as a tap within one frame does, and wheel
@@ -214,6 +217,33 @@ const float trigger = in.gamepad_axis(0, neutrino::pad_axis::right_trigger);
 Triggers are **axes**, not `gamepad_button` values. A trigger threshold tests a level;
 detecting a one-shot threshold crossing requires comparing against previous state.
 
+### Gamepads coming and going
+
+A gamepad's slot is its player: the first pad connected takes slot 0, the next slot 1. A pad
+unplugged frees its slot, but the pads behind it keep theirs, so player 2 stays player 2 when
+player 1's pad dies; a pad plugged in takes the lowest free slot. A free slot reads as nothing
+pressed, and `in.gamepad_connected(slot)` tells whether a pad is in it. The snapshot holds slots
+0 to 3: a fifth pad gets slot 4, which the hooks below report, and which reads as nothing
+pressed.
+
+An `application` hears of the changes through two hooks:
+
+```cpp
+class my_game final : public neutrino::application {
+  protected:
+    void on_gamepad_connected(int slot) override {
+        show_message(std::format("Player {} joined", slot + 1));
+    }
+    void on_gamepad_disconnected(int slot) override {
+        show_message(std::format("Player {}: the pad is gone", slot + 1));   // pause, say
+    }
+    // ...
+};
+```
+
+`on_gamepad_connected()` is also called once for each pad already plugged in at startup. Both
+run while events are handled, and by default do nothing.
+
 ### Expressive matchers: `hotkey`, `mouse_click`, `gamepad_button`
 
 Matchers describe which key or button to query and, for keyboard and mouse shortcuts,
@@ -256,7 +286,7 @@ or resolved game actions for tests and replay data that must be independent of S
 
 Modifier matching is strict:
 
-- `hotkey{scancode::space}` requires no modifiers. Direct `in.pressed(scancode::space)`
+- `hotkey{key::space}` requires no modifiers. Direct `in.pressed(key::space)`
   ignores modifiers. The same holds for the mouse: `mouse_click{mouse_button::left}`
   requires no modifiers, and `in.pressed(mouse_button::left)` ignores them.
 - `modifier::ctrl` accepts either Ctrl key, but rejects additional Shift, Alt, or GUI modifiers.
@@ -274,7 +304,8 @@ not to live polling APIs.
 
 Recording snapshots or resolved actions can support replay, but does not by itself guarantee
 identical results. Reproduction also needs the same initial state, simulation-step sequence,
-randomness, and other external inputs, together with deterministic simulation behavior.
+randomness ([random numbers and replay](./the-frame.md#random-numbers-and-replay)), and other
+external inputs, together with deterministic simulation behavior.
 :::
 
 ## Actions

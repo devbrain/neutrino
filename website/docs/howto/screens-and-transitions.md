@@ -5,7 +5,7 @@ description: Recipes for a pause screen over the frozen game, a busy spinner tha
 
 # Screens and transitions
 
-These recipes are about the whole screen: what lies over the game, how one screen turns into the next, and at what resolution each part is drawn. Some are scenes stacked on the game, told apart by their [flags](../concepts/scenes.md); some are layers of one scene, styled through `style_of(id)`; one is a transition of your own between two scenes. Read [Layers](../concepts/drawing/layers.md) and [Scenes, pictures and transitions](../concepts/drawing/scene-pictures-and-transitions.md) first. Where a recipe reacts to a key, the program that took its screenshot drove it from a timer instead; the drawing code is the same.
+These recipes are about the whole screen: what lies over the game, how one screen turns into the next, and at what resolution each part is drawn. Some are scenes stacked on the game, told apart by their [flags](../concepts/scenes.md); some are layers of one scene, styled through `style_of(id)`; one is a transition of your own between two scenes. Read [Layers](../concepts/drawing/layers.md) and [Scenes, pictures and transitions](../concepts/drawing/scene-pictures-and-transitions.md) first. Each recipe is a whole program, a card of the How-to launcher, `neutrino_howto`. Where a recipe reacts to a key — P to pause, S to save, D for a lost life, I for the iris — so does its program, and the test that took its screenshot pressed that key, except for the fades, whose picture is the opening fade from white.
 
 | Recipe | What you get | Tools |
 |---|---|---|
@@ -18,7 +18,7 @@ These recipes are about the whole screen: what lies over the game, how one scree
 | [Split the screen between two players](#split-the-screen-between-two-players) | two views of one world, each following its player | two layers with a `destination`, two cameras |
 | [Take a thumbnail for a save slot](#take-a-thumbnail-for-a-save-slot) | a small picture of the game in the save menu | `screenshot()`, `compose()`, `to_image()` |
 
-Every scene here runs on a 640 × 360 screen. `screen` is `neutrino::rect{0, 0, 640, 360}`, `screen_w` and `screen_h` its size, and `draw_stage(x, y)` draws a sky, the ground, four crates and a ball at `(x, y)`.
+Every scene here runs on a 640 × 360 screen. What the recipes share is in `tutorials/howto/screens_and_transitions/stage.hh`: `screen` is `neutrino::rect{0, 0, 640, 360}`, `screen_w` and `screen_h` its size, `draw_stage(x, y)` draws a sky, the ground, four crates and a ball at `(x, y)`, and `draw_game(seconds, font)` draws the game that the pause, the busy spinner and the save menu lie over: the stage with the ball bouncing across it, and the whole seconds at the top left.
 
 ---
 
@@ -79,6 +79,8 @@ class pause_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/screens_and_transitions/pause.cc`; `neutrino_howto 61` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `push_scene()` and `pop_scene()` are queued: the stack changes at the next event pump, not on the line that calls them.
@@ -86,6 +88,7 @@ class pause_scene final : public neutrino::base_scene {
 - The veil never changes, so it is an on-demand layer, drawn once. Its fade is only its opacity.
 - To show the frozen game a second time, small, on a card in the menu, give the pause scene a compositor that draws `c.below().back()`, the game's finished picture, with `draw_texture`: [Drawing tutorial, part 11](../tutorial/drawing/11-pause-overlay.md) does it.
 - With `hides_below` added to the flags, the game is not drawn at all: a full-screen menu rather than an overlay.
+- Escape closes the pause too: in the program, a first Escape goes back to the game and a second to the cards.
 
 ---
 
@@ -101,11 +104,13 @@ class pause_scene final : public neutrino::base_scene {
 - **Pop once.** Several fixed steps can run before the queued pop is done; a flag keeps the overlay from popping the game too.
 - **`get()`** on the finished future throws the work's exception, if it threw, and a scene that throws ends the application: a failed save is not silently ignored. A failure the game expects — a full disk — is the work's to catch and report.
 
-**The code.** The game pushes the overlay with the work; here the work is a stand-in that sleeps:
+**The code.** The game pushes the overlay with the work when S is pressed; here the work is a stand-in that sleeps (`3s` is a literal of `std::chrono_literals`):
 
 ```cpp
-neutrino::push_scene(std::make_unique <busy_scene>(
-    std::async(std::launch::async, [] { std::this_thread::sleep_for(3s); }), "SAVING"));
+if (in.pressed(neutrino::key::s)) {
+    neutrino::push_scene(std::make_unique <busy_scene>(
+        std::async(std::launch::async, [] { std::this_thread::sleep_for(3s); }), "SAVING"));
+}
 ```
 
 ```cpp
@@ -117,12 +122,11 @@ void draw_spinner(neutrino::render_pos centre, float seconds) {
     neutrino::line_params spoke{.width = 5.0f, .ends = neutrino::line_end::round};
     for (int i = 0; i < spokes; ++i) {
         const int behind = (head - i + spokes) % spokes;                       // 0 is the head
-        const float angle = 6.2831853f * static_cast <float>(i) / spokes;
+        const float angle = 6.2831853f * static_cast <float>(i) / spokes;     // clockwise from the top
+        const neutrino::render_delta out{std::sin(angle), -std::cos(angle)};  // one unit along the spoke
         const auto alpha = static_cast <std::uint8_t>(255 - behind * 200 / (spokes - 1));
         spoke.width_gradient = {neutrino::color{240, 240, 240, alpha}};
-        neutrino::draw_line(neutrino::render_pos{centre.x + 12.0f * std::sin(angle), centre.y - 12.0f * std::cos(angle)},
-                            neutrino::render_pos{centre.x + 26.0f * std::sin(angle), centre.y - 26.0f * std::cos(angle)},
-                            spoke);
+        neutrino::draw_line(centre + 12.0f * out, centre + 26.0f * out, spoke);
     }
 }
 
@@ -162,12 +166,15 @@ class busy_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/screens_and_transitions/busy.cc`; `neutrino_howto 62` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The scene has no layers, so it draws straight onto its picture, which is blended over the game's.
 - Work on another thread must not draw, make textures or fonts, or touch scenes: those belong to the main thread. Load and decode files there; make the textures when the overlay pops.
 - The game is not told anything when the overlay comes or goes: it gets no `on_pause()` or `on_resume()`, because it never stopped.
 - To let the game keep its input too — a spinner in a corner that does not block play — add `scene_flags::passes_input`.
+- The overlay gets the input and does nothing with it: while it shows, Escape does nothing either, and the save runs to its end.
 
 ---
 
@@ -184,7 +191,7 @@ class busy_scene final : public neutrino::base_scene {
 
 A tint on the world's own layer could fade it to black, but never to white: a tint can only darken. Hence a cover.
 
-**The code.**
+**The code.** D stands for the player losing a life; the ball rolls on under both fades.
 
 ```cpp
 class level_scene final : public neutrino::base_scene {
@@ -193,13 +200,20 @@ class level_scene final : public neutrino::base_scene {
             start_fade(neutrino::colors::white, 1.0f, 0.0f, 0.6f);   // the level appears
         }
 
-        // Called by the game when the player loses a life.
+        // Called when the player loses a life: here, on D.
         void die() {
             start_fade(neutrino::colors::black, 0.0f, 1.0f, 0.8f);
             m_dying = true;
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
+            if (in.pressed(neutrino::key::d) && !m_dying) {
+                die();
+            }
             const float seconds = dt.count();
             m_time += seconds;
             m_fade_t = std::min(1.0f, m_fade_t + seconds / m_fade_time);
@@ -250,6 +264,7 @@ class level_scene final : public neutrino::base_scene {
 
 **A fade in the scene, or a transition between scenes?** When the screen changes into *another scene* — the menu into the game, the game into the game-over screen — use a transition instead:
 
+{/* not an excerpt */}
 ```cpp
 neutrino::replace_scene(std::make_unique <level_scene>(),
                         neutrino::fade_through{.duration = neutrino::sim_duration{1.2f},
@@ -263,6 +278,8 @@ neutrino::replace_scene(std::make_unique <level_scene>(),
 | Colours | any, and a different one in and out | one opaque colour, through the middle |
 | Timing | any: 0.6 s in, 0.8 s out, held as long as you like | one duration, half out and half in |
 | What fades | the layers below the cover; a HUD declared after it stays | the whole picture |
+
+The full source is `tutorials/howto/screens_and_transitions/fades.cc`; `neutrino_howto 63` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -285,7 +302,7 @@ neutrino::replace_scene(std::make_unique <level_scene>(),
 - **First half:** the old picture, whole, with `draw_old(area, area)`; the black ring over it, its hole shrinking to nothing.
 - **Second half:** no old picture, so the new scene shows; the black ring over it, its hole growing until it is off the screen.
 
-**The code.**
+**The code.** The program shows two title cards, LEVEL 1 and LEVEL 2, each with the hero, a yellow ball; I changes one into the other through the iris.
 
 ```cpp
 // Covers everything outside the circle at @p centre of @p radius, out to @p reach.
@@ -341,12 +358,19 @@ class iris {
 };
 ```
 
-Given to a scene change as it is, centred on the hero's place on the screen:
+Given to a scene change as it is, centred on the hero's place on the screen. The card's `fixed_update()` does it, and `other_level()` makes the other level's card: level 1's leads to level 2's, and level 2's back to level 1's:
 
 ```cpp
-neutrino::replace_scene(std::make_unique <card_scene>("LEVEL 2", neutrino::color{40, 90, 60}, false),
-                        iris{neutrino::render_pos{420.0f, 220.0f}});
+// The hero's place on the screen: each iris closes on it and opens from it.
+constexpr neutrino::render_pos hero{420.0f, 220.0f};
+// ...
+// I: the iris, closing on the hero and opening on the other level's card.
+if (in.pressed(neutrino::key::i)) {
+    neutrino::replace_scene(other_level(), iris{hero});
+}
 ```
+
+The full source is `tutorials/howto/screens_and_transitions/iris.cc`; `neutrino_howto 64` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -383,13 +407,22 @@ void draw_old_in_circle(const neutrino::transition_frame& f, neutrino::render_po
 }
 ```
 
-Its `draw()` is one call, the radius shrinking from the area's diagonal to nothing:
+The transition is `iris_out`: the iris's constructor, members, `update()` and `finished()`, with a `draw()` of one call, the radius shrinking from the area's diagonal to nothing:
 
 ```cpp
 void draw(const neutrino::transition_frame& f) const {
     const neutrino::render_rect area = f.area();
     const float left = 1.0f - std::min(1.0f, m_time / m_duration);   // 1..0
     draw_old_in_circle(f, m_centre, std::hypot(area.w, area.h) * left * left);
+}
+```
+
+In the program, O changes the card through it, centred on the hero as the iris is:
+
+```cpp
+// O: this card shrinking away into a circle round the hero.
+if (in.pressed(neutrino::key::o)) {
+    neutrino::replace_scene(other_level(), iris_out{hero});
 }
 ```
 
@@ -405,12 +438,19 @@ The same fan draws the old picture in any shape: a star, a heart, a closing door
 
 **The idea.** Draw the title one letter at a time, each with its own clock: letter *i* starts `i × delay` after the first, slides for a fixed time, and stops at its place. `offset_of(text, font, i, params)` gives where letter *i* starts in the laid-out title, so the letters land exactly where `draw_text` would put the whole word, spaces and all. An ease-out curve makes each letter arrive fast and settle gently. The title is on a layer of its own, which fades out through its opacity when the level begins.
 
-**The code.**
+**The code.** R sets the clock back, and the title slides in again.
 
 ```cpp
 class intro_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
+            if (in.pressed(neutrino::key::r)) {
+                m_intro = 0.0f;                      // the title slides in again
+            }
             m_intro += dt.count();
             // Hold the title, then fade it out.
             style_of(m_title).opacity = std::clamp((fade_at + 0.4f - m_intro) / 0.4f, 0.0f, 1.0f);
@@ -453,6 +493,8 @@ class intro_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/screens_and_transitions/level_intro.cc`; `neutrino_howto 65` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `title.substr(i, 1)` is one byte: right for ASCII titles. For UTF-8 text, step through whole characters instead.
@@ -470,22 +512,29 @@ class intro_scene final : public neutrino::base_scene {
 
 **The idea.** Give the world's layer a **size of its own**: `layer_settings::size = {320, 180}`. Everything drawn into it is in its own pixels, from (0, 0) to (319, 179), and the layer is stretched over the 640 × 360 screen when it is combined, nearest-filtered, so each art pixel becomes a crisp 2 × 2 block and moves in whole steps of it. The HUD's layer has no size of its own: it follows the screen, and its text is drawn at full resolution.
 
-**The code.** `tile_pictures()` cuts the sheet into 16 × 16 pictures; the tile constants are cells of it.
+**The code.** `tile_pictures()` cuts the sheet into 16 × 16 pictures; the tile constants (`grass_tile`, `coin_tile`, `ghost_tile`, …) are cells of it. The sheet is the tutorials' `tutorials/assets/arcade_platformer.png` in the repository, shipped in an `assets` folder beside the program and found through `program_folder()` wherever the program was started from ([The program's folder](../concepts/game-files.md#the-programs-folder)). The split screen below draws the same tiles, so they are in a header of their own, `tiles.hh`:
 
 ```cpp
-[[nodiscard]] neutrino::image_atlas tile_pictures() {
-    return neutrino::build_atlas(neutrino::slice_grid(neutrino::load_image("assets/arcade_platformer.png"), {.cell = {16, 16}}));
+[[nodiscard]] inline neutrino::image_atlas tile_pictures() {
+    return neutrino::build_atlas(neutrino::slice_grid(
+        neutrino::load_image(neutrino::program_folder() / "assets" / "arcade_platformer.png"), {.cell = {16, 16}}));
 }
 
 // tile_pictures() makes the atlas again if the GPU loses it.
-[[nodiscard]] neutrino::atlas load_tiles() {
+[[nodiscard]] inline neutrino::atlas load_tiles() {
     return neutrino::atlas::create(tile_pictures(), neutrino::atlas_texture_format::rgba,
                                    neutrino::texture_filter::nearest, tile_pictures);
 }
+```
 
+```cpp
 class low_res_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             m_time += dt.count();
         }
 
@@ -525,6 +574,8 @@ class low_res_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/screens_and_transitions/low_res.cc`; `neutrino_howto 66` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - Atlases are filtered linearly by default; pass `texture_filter::nearest` for pixel art, so a picture drawn at another size or a fractional place stays sharp.
@@ -545,14 +596,23 @@ class low_res_scene final : public neutrino::base_scene {
 
 Why not one layer drawn twice by a compositor? A compositor can show two parts of one picture, but both are the same drawing through the same camera. Two players far apart need two drawings.
 
-**The code.** `tile_at(tx, ty)` picks a tile of the 64 × 48 map: water round the edge, earth inside, a gem block here and there.
+**The code.** `tile_at(tx, ty)` picks a tile of the map, `map_w` × `map_h`, 64 × 48 tiles: water round the edge, earth inside, a gem block here and there. `walk()` moves a player by the keys held — W A S D for player 1, the arrows for player 2 — and keeps it on the earth.
 
 ```cpp
 class split_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
-            m_time += dt.count();
-            // ... move m_one and m_two from each player's controls ...
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
+            if (in.pressed(neutrino::mouse_button::left)) {
+                drop_coin(in.pointer().render);
+            }
+            const float seconds = dt.count();
+            walk(m_one, in, seconds, neutrino::key::w, neutrino::key::a, neutrino::key::s, neutrino::key::d);
+            walk(m_two, in, seconds, neutrino::key::up, neutrino::key::left, neutrino::key::down,
+                 neutrino::key::right);
             m_left.target = m_one;     // each view follows its player
             m_right.target = m_two;
         }
@@ -565,15 +625,14 @@ class split_scene final : public neutrino::base_scene {
                 draw_world(m_right);
             }
             WITH_LAYER(m_hud) {
-                neutrino::draw_rect_fill(neutrino::rect{screen_w / 2 - 2, 0, 4, screen_h}, neutrino::colors::black);
+                neutrino::draw_rect_fill(neutrino::rect{screen_w / 2 - 2, 0, 4, screen_h},
+                                         neutrino::colors::black);
                 neutrino::draw_text(neutrino::point{12, 10}, "PLAYER 1", m_font);
                 neutrino::draw_text(neutrino::point{screen_w / 2 + 12, 10}, "PLAYER 2", m_font);
             }
         }
 
     private:
-        static constexpr int map_w = 64;   // tiles
-        static constexpr int map_h = 48;
         static constexpr neutrino::dim view_size{screen_w / 2, screen_h};
 
         // The whole world as one camera sees it, culled to what it shows.
@@ -590,44 +649,61 @@ class split_scene final : public neutrino::base_scene {
                                          neutrino::color{40, 40, 60});
                 for (int ty = y0; ty <= y1; ++ty) {
                     for (int tx = x0; tx <= x1; ++tx) {
-                        const neutrino::world_pos at{16.0f * static_cast <float>(tx), 16.0f * static_cast <float>(ty)};
+                        const neutrino::world_pos at{16.0f * static_cast <float>(tx),
+                                                     16.0f * static_cast <float>(ty)};
                         neutrino::draw_picture(at, m_tiles.address(tile_at(tx, ty)));
                     }
                 }
-                neutrino::draw_picture(m_one, m_tiles.address(ghost_tile), {.pivot = neutrino::anchor::centre});
-                neutrino::draw_picture(m_two, m_tiles.address(creature_tile), {.pivot = neutrino::anchor::centre});
+                const neutrino::quad_params centred{.pivot = neutrino::anchor::centre};
+                if (m_coin) {
+                    neutrino::draw_picture(*m_coin, m_tiles.address(coin_tile), centred);
+                }
+                neutrino::draw_picture(m_one, m_tiles.address(ghost_tile), centred);
+                neutrino::draw_picture(m_two, m_tiles.address(creature_tile), centred);
             }
         }
 
+        // ... drop_coin(), in the notes
+
         // Each view a layer of its own size, put on its half of the screen.
-        neutrino::layer_id m_left_view = declare_layer({.size = view_size,
-                                                        .style = {.destination = neutrino::rect{0, 0, screen_w / 2, screen_h}}});
-        neutrino::layer_id m_right_view = declare_layer({.size = view_size,
-                                                         .style = {.destination = neutrino::rect{screen_w / 2, 0, screen_w / 2, screen_h}}});
+        neutrino::layer_id m_left_view = declare_layer(
+            {.size = view_size,
+             .style = {.destination = neutrino::to_render_rect(neutrino::rect{0, 0, screen_w / 2, screen_h})}});
+        neutrino::layer_id m_right_view = declare_layer(
+            {.size = view_size,
+             .style = {.destination = neutrino::to_render_rect(
+                           neutrino::rect{screen_w / 2, 0, screen_w / 2, screen_h})}});
         neutrino::layer_id m_hud = declare_layer();
         neutrino::atlas m_tiles = load_tiles();
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         neutrino::camera m_left{.zoom = 2.0f};
         neutrino::camera m_right{.zoom = 2.0f};
-        neutrino::world_pos m_one{};
-        neutrino::world_pos m_two{};
-        float m_time = 0.0f;
+        neutrino::world_pos m_one{80.0f, 200.0f};
+        neutrino::world_pos m_two{560.0f, 420.0f};
+        std::optional <neutrino::world_pos> m_coin;    // where the last click dropped a coin
 };
 ```
+
+The full source is `tutorials/howto/screens_and_transitions/split_screen.cc`; `neutrino_howto 67` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
 - The camera is painter state: `WITH_STATE()` round `draw_world` puts the scene's own camera back after each view.
 - The views' pixels are render units here (320 × 360 layers on 320 × 360 halves). Give them half the size for chunkier pixel art, as in the previous recipe.
-- **Picture-in-picture** is a third view: a small layer, `declare_layer({.size = neutrino::dim{160, 90}, .style = {.destination = neutrino::rect{464, 16, 160, 90}}})`, drawn through a camera with a small zoom, `neutrino::camera m_overview{.zoom = 0.25f}`, for an overview of the map. A small copy of the same view, with no second drawing, is a compositor drawing the layer's texture small ([The compositor](../concepts/drawing/compositor.md)).
+- **Picture-in-picture** is a third view: a small layer, `declare_layer({.size = neutrino::dim{160, 90}, .style = {.destination = neutrino::render_rect{464, 16, 160, 90}}})`, drawn through a camera with a small zoom, `neutrino::camera m_overview{.zoom = 0.25f}`, for an overview of the map. A small copy of the same view, with no second drawing, is a compositor drawing the layer's texture small ([The compositor](../concepts/drawing/compositor.md)).
 - Each view costs a full drawing of what it shows: culling with `visible_world_bounds` keeps that to the tiles in view.
-- **A click in a view.** The mouse is in render units of the whole screen, and `to_world_coords` outside `render()` centres on the middle of the whole screen, not of a view. Convert by hand: take the click into the view, then step from the view's middle:
+- **A click in a view.** The mouse is in render units of the whole screen, and `to_world_coords` outside `render()` centres on the middle of the whole screen, not of a view. Ask the scene instead: `world_under(layer, p, camera)` undoes the layer's destination, then applies the camera as a draw into that layer does, and gives nothing where `p` is off the view. A click drops a coin on the world point under it, and both views show the coin:
 
   ```cpp
-  // A click at p on the right half (the views' pixels are render units here).
-  const float vx = p.x - static_cast <float>(screen_w / 2);
-  const neutrino::world_pos under{m_right.target.x + (vx - view_size.width / 2.0f) / m_right.zoom,
-                                  m_right.target.y + (p.y - view_size.height / 2.0f) / m_right.zoom};
+  // A click at p: the world point under it, in whichever view it is on.
+  void drop_coin(neutrino::render_pos p) {
+      if (const std::optional <neutrino::world_pos> under = world_under(m_left_view, p, m_left)) {
+          m_coin = *under;
+      }
+      if (const std::optional <neutrino::world_pos> under = world_under(m_right_view, p, m_right)) {
+          m_coin = *under;
+      }
+  }
   ```
 
 ---
@@ -642,21 +718,22 @@ class split_scene final : public neutrino::base_scene {
 
 1. **A texture of the screenshot**, with `texture::from_image`, linear-filtered so it shrinks smoothly.
 2. **Drawn small into a target texture** with `compose()`: 160 × 90 pixels instead of the whole window's.
-3. **Read back with `to_image()`**, saved with the game, and kept as a fixed texture that loads the saved file again if the GPU loses it. A target texture loses its pixels when the GPU resets its render targets, and a fixed texture without a producer is lost at a device reset, which ends the application.
+3. **Read back with `to_image()`**, and kept as a fixed texture whose producer holds that picture and gives a copy of it if the GPU loses the texture. A target texture loses its pixels when the GPU resets its render targets, and a fixed texture without a producer is lost at a device reset, which ends the application.
 
-**The code.** The game opens the save menu with the thumbnail:
+**The code.** The game opens the save menu with the thumbnail when F5 is pressed:
 
 ```cpp
 if (in.pressed(neutrino::key::f5)) {
-    neutrino::push_scene(std::make_unique <save_menu_scene>(make_thumbnail(neutrino::dim{160, 90}, m_slot_picture)));
+    // The picture first: the menu is not on the screen yet.
+    std::optional <neutrino::texture> thumbnail = make_thumbnail(neutrino::dim{160, 90});
+    neutrino::push_scene(std::make_unique <save_menu_scene>(std::move(thumbnail)));
 }
 ```
 
 ```cpp
-// A small copy of what the window shows now, saved to @p saved_to with the game. Call it
-// where a scene is not being drawn: fixed_update(), an event handler.
-[[nodiscard]] std::optional <neutrino::texture> make_thumbnail(neutrino::dim size,
-                                                               const std::filesystem::path& saved_to) {
+// A small copy of what the window shows now. Call it where a scene is not being drawn:
+// fixed_update(), an event handler.
+[[nodiscard]] std::optional <neutrino::texture> make_thumbnail(neutrino::dim size) {
     std::optional <neutrino::texture> shot = neutrino::texture::from_image(neutrino::screenshot());
     std::optional <neutrino::texture> small = neutrino::texture::create(size, neutrino::texture_access::target);
     if (!shot || !small) {
@@ -666,10 +743,10 @@ if (in.pressed(neutrino::key::f5)) {
     small->compose([&] {
         neutrino::draw_texture(*shot, neutrino::rect{0, 0, size.width, size.height});
     });
-    // Kept as a fixed texture: a target texture loses what it holds at a device reset.
-    const neutrino::image picture = small->to_image();
-    neutrino::save_bmp(picture, saved_to);                       // with the save game
-    return neutrino::texture::from_image(picture, [saved_to] { return neutrino::load_image(saved_to); });
+    // Kept as a fixed texture: a target texture loses what it holds at a device reset. Its
+    // producer keeps the picture, and gives a copy of it after one.
+    auto picture = std::make_shared <const neutrino::image>(small->to_image());
+    return neutrino::texture::from_image(*picture, [picture] { return neutrino::copy_image(*picture); });
 }
 
 class save_menu_scene final : public neutrino::base_scene {
@@ -714,13 +791,16 @@ class save_menu_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/screens_and_transitions/thumbnail.cc`; `neutrino_howto 68` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `screenshot()` fails inside `render()`, a compositor, or with a texture bound: frames do not nest. `fixed_update()` and event handlers are the places for it.
 - It draws every scene once more, so it relies on `render()` not changing the game. It costs one extra frame, only when called.
-- **Device resets.** Under the default `texture_loss_policy::producers`, a fixed texture is made again from its producer; here it loads the thumbnail the save stored. The screenshot's own texture needs none: it lives only inside `make_thumbnail()`, and a reset comes only between frames. An application run with `application_config::texture_loss = neutrino::texture_loss_policy::cpu_images` keeps a CPU copy of every texture made without a producer instead.
+- **Device resets.** Under the default `texture_loss_policy::producers`, a fixed texture is made again from its producer; here it copies the picture the producer holds. The screenshot's own texture needs none: it lives only inside `make_thumbnail()`, and a reset comes only between frames. An application run with `application_config::texture_loss = neutrino::texture_loss_policy::cpu_images` keeps a CPU copy of every atlas and fixed texture made without a producer instead, and restores it from that copy; a target texture still needs its restorer.
 - Shrinking a 1280 × 720 picture to 160 × 90 in one step samples only some of its pixels; fine detail can shimmer. Shrinking in two steps through a 640 × 360 texture gives a smoother picture.
 - The picture is what the window shows, letterbox bars included when the window's shape differs from the game's.
+- The program keeps the picture only in memory, with the slot. A game also writes it with the save, in [the player's files](../concepts/player-files.md), where each user has a folder of their own, and a failed write is reported rather than thrown, so the save menu can say so.
 
 ---
 

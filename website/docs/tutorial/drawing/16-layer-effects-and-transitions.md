@@ -60,7 +60,7 @@ The lake has the three layers of [part 6](./06-layers.md): the scenery, drawn on
 [[nodiscard]] neutrino::layer_style wobbled() {
     return {.scale = 1.02f, .grid = neutrino::grid_size{1, 120}};
 }
-
+// ...
 explicit lake_scene(std::shared_ptr <switching> s)
     : m_scenery(declare_layer({.redraw = neutrino::redraw_mode::on_demand, .style = wobbled()})),
       m_world(declare_layer({.size = neutrino::dim{world_w, world_h}, .style = wobbled()})),
@@ -88,9 +88,9 @@ The board is a layer of its own, 96×96 pixels, stretched onto 192×192 render u
 m_board(declare_layer({.size = neutrino::dim{brix_board::pixels, brix_board::pixels},
                        .redraw = neutrino::redraw_mode::on_demand,
                        .style = {.destination = board_place}})),
-...
+// ...
 style_of(m_board).effects = {std::ref(m_turn)};
-
+// ...
 void render() override {
     // ... the background layer ...
     if (neutrino::needs_redraw(m_board)) {
@@ -98,7 +98,7 @@ void render() override {
             brix_board::draw();
         }
     }
-    ...
+    // ...
 }
 ```
 
@@ -147,6 +147,7 @@ What happens when a layer with effects is combined, and when a scene changes thr
 - **A layer's effects run in render units,** on the grid laid where the flat style puts the layer. The grid, unset, is sized from the layer: 21×21 for a layer 640 units wide, enough for a turn in 3-D to stray under half a unit. A wave wants more rows than that, so the lake sets its own grid. Every corner's colour starts as the style's `tint`, its alpha as the `opacity`, and the blend is the style's. With no effects the layer is one quad, exactly as before.
 - **The mouse** reaches a UI on a bent layer through its flat style only: it is clicked where the unbent layer would be.
 - **The old picture** is the window's last frame before the change, the pinned scene excepted: the visible scenes are drawn again at the change, and the window's pixels in the render area are kept, on the window's pixel grid, so the picture lands where it was on every renderer. Where the render area reaches past a small window, the picture holds nothing, and a slide or a melt shows the new scene there. It is freed when the transition ends.
+- **A translucent clear shows darker in the old picture.** The scenes are drawn again into a texture, which holds colour premultiplied, as every target does, while the window holds colour as it is drawn. Where a bottom scene's translucent clear shows, the old picture holds it times its alpha, so the transition's first frame is darker there than the window was. An opaque clear shows as on the window; `screenshot()` shows the window as it is.
 - **The new scene is held.** It enters at once and is drawn under the transition, with no `fixed_update()` and no input. It gets `on_pause` right after `on_enter`, `on_resume` when the transition ends, and its first `fixed_update()` at the next step. A timed transition ends at the fixed step nearest its duration.
 - **A change while a transition runs ends it first.** The new change's old picture is the screen as it shows then, the running transition included.
 - **Each built-in checks its fields when it is given:** a duration that is not finite or below 0, a speed that is not finite or not above 0, columns outside 1 to 4096, a colour that is not opaque, a direction that is not one of the four. A failed check throws, and a game's code that throws ends the application.

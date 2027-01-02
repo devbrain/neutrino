@@ -5,7 +5,7 @@ description: Recipes for a screen shake that leaves the HUD still, a hit flash, 
 
 # Effects
 
-These recipes make a game feel alive: the screen jolts on a hit, the level goes dark round a torch, a ball leaves a glowing tail. Several of them change how a [layer](../concepts/drawing/layers.md) is combined, through `style_of(id)`, rather than what is drawn into it; others keep a layer's picture between frames, draw with the `add` [blend mode](../concepts/drawing/colour-and-blending.md), write pixels on the CPU or project points in 3-D. Read [The painter](../concepts/drawing/painter.md) and [Layers](../concepts/drawing/layers.md) first. Where a recipe reacts to a key or the mouse, the program that took its screenshot drove it from a timer instead; the drawing code is the same.
+These recipes make a game feel alive: the screen jolts on a hit, the level goes dark round a torch, a ball leaves a glowing tail. Several of them change how a [layer](../concepts/drawing/layers.md) is combined, through `style_of(id)`, rather than what is drawn into it; others keep a layer's picture between frames, draw with the `add` [blend mode](../concepts/drawing/colour-and-blending.md), write pixels on the CPU or project points in 3-D. Read [The painter](../concepts/drawing/painter.md) and [Layers](../concepts/drawing/layers.md) first. Each recipe is a whole program, a card of the How-to launcher, `neutrino_howto`. Where a recipe's code is called by the game — a hit on the boss, a capsule caught — its program calls it when Space is pressed, and the sparks' program throws bursts of its own as well as at a click; those lines are marked "the demo" in the code.
 
 | Recipe | What you get | Tools |
 |---|---|---|
@@ -15,16 +15,16 @@ These recipes make a game feel alive: the screen jolts on a hit, the level goes 
 | [Leave a fading trail](#leave-a-fading-trail) | a ball that leaves a glowing tail | an on-demand `add` layer, `line_params` |
 | [Throw sparks that glow](#throw-sparks-that-glow) | bursts that grow brighter where they overlap | particles drawn with `blend_mode::add` |
 | [Draw a laser beam that pulses](#draw-a-laser-beam-that-pulses) | a beam with a hot core and a throbbing glow | `line_params::width_gradient`, a triangle wave |
-| [Burn a fire on the CPU](#burn-a-fire-on-the-cpu) | the demo-scene fire behind a title | a streaming `texture`, `lock()` |
+| [Burn a fire on the CPU](#burn-a-fire-on-the-cpu) | the demo-scene fire behind a title | an `indexed_canvas`, `WITH_PIXELS`, `palette_builder` |
 | [Fly through a starfield](#fly-through-a-starfield) | stars rushing out of the screen | a perspective division, `draw_line` |
 
-Every scene here runs on a 640 × 360 screen. `screen` is `neutrino::rect{0, 0, 640, 360}`, `screen_w` and `screen_h` its size, and `draw_stage()` draws a sky, the ground, four crates and a sun with `draw_rect_fill` and `draw_circle_fill`.
+Every scene here runs on a 640 × 360 screen. The programs share `tutorials/howto/effects/stage.hh`: `screen` is `neutrino::rect{0, 0, 640, 360}`, `screen_w` and `screen_h` its size, `sky` the sky's colour, and `draw_stage()` draws the sky, the ground, four crates and a sun with `draw_rect_fill`, `draw_rect` and `draw_circle_fill`. Each scene's `fixed_update()` starts by popping the scene on Escape, which takes the program back to the cards; the code below leaves those lines out.
 
 ---
 
 ## Shake the world, not the HUD
 
-![The stage shaken a few pixels down and to the left: a thin strip of plain sky shows past the right end of the ground, while the trauma bar at the top left stays in place.](/img/howto/effects/shake.png)
+![The stage shaken a few pixels down and to the left: a strip of plain sky shows past the right end of the ground, while the trauma bar at the top left, almost full, stays in place.](/img/howto/effects/shake.png)
 
 **The problem.** A hit or an explosion should jolt the screen, hard at first and then less, while the score and the health bar stay readable.
 
@@ -40,22 +40,22 @@ Every scene here runs on a 640 × 360 screen. `screen` is `neutrino::rect{0, 0, 
 class shake_scene final : public neutrino::base_scene {
     public:
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
             const float seconds = dt.count();
             m_time += seconds;
             if (in.pressed(neutrino::key::space)) {
-                hit(0.5f);
+                hit(0.5f);               // the demo: Space is a hit
             }
             m_trauma = std::max(0.0f, m_trauma - 0.8f * seconds);   // calms down
             const float shake = m_trauma * m_trauma;                // a small hit barely moves
-            style_of(m_world).offset = neutrino::point{
-                static_cast <int>(std::lround(max_offset * shake * noise(m_time, 0.0f))),
-                static_cast <int>(std::lround(max_offset * shake * noise(m_time, 3.7f)))};
+            style_of(m_world).offset = neutrino::render_delta{max_offset * shake * noise(m_time, 0.0f),
+                                                              max_offset * shake * noise(m_time, 3.7f)};
         }
 
         void render() override {
             // The base layer does not move: where the shaken world uncovers it, it shows
             // the world's own sky colour instead of black.
-            neutrino::draw_rect_fill(screen, neutrino::color{70, 110, 160});
+            neutrino::draw_rect_fill(screen, sky);
             WITH_LAYER(m_world) {
                 draw_stage();
             }
@@ -76,7 +76,7 @@ class shake_scene final : public neutrino::base_scene {
         static constexpr float max_offset = 12.0f;   // render units, at trauma 1
 
         // Smooth noise in -1..1: two sines at unrelated rates; the pattern repeats every 2π s.
-        static float noise(float t, float seed) {
+        [[nodiscard]] static float noise(float t, float seed) {
             return 0.6f * std::sin(43.0f * t + seed) + 0.4f * std::sin(67.0f * t + 2.0f * seed);
         }
 
@@ -88,10 +88,12 @@ class shake_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/effects/shake.cc`; `neutrino_howto 51` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The offset is set in `fixed_update()`, so the shake runs at the simulation's rate on every machine, and stands still while the scene is paused.
-- `offset` is a `point`: whole render units. For a rotational shake as well, set `style_of(m_world).rotation_degrees` from a third noise, a degree or two at most.
+- `offset` is a `render_delta`, in floats: the layer moves by fractions of a unit too, so the shake settles smoothly. Round the two values for pixel art that must keep to whole pixels. For a rotational shake as well, set `style_of(m_world).rotation_degrees` from a third noise, a degree or two at most.
 - A world with detailed edges shows the plain strip. Draw the world a little larger than the screen, or scale its layer up about its centre by at least 1 + 2 × `max_offset` / the screen's height (`style_of(m_world).scale = 1.07f` for 12 units on a 360-unit screen), so the edge never comes into view.
 - A HUD that must shake too goes on the world's layer, or gets the same offset. [Drawing tutorial, part 8](../tutorial/drawing/08-shake-and-transitions.md) shakes with random jumps and flashes red at the same time.
 
@@ -99,7 +101,7 @@ class shake_scene final : public neutrino::base_scene {
 
 ## Flash the screen on a hit
 
-![The stage and the boss washed almost white by a flash, the boss's energy bar at the top left still deep red.](/img/howto/effects/flash.png)
+![The stage and the boss washed pale pink by a white flash over the full red tint; the boss's energy bar at the top left, three hits down, is still deep red.](/img/howto/effects/flash.png)
 
 **The problem.** In Krypton Egg's boss fight, every hit on the boss flashes the screen white for an instant, and leaves it red, a little redder for each hit, until it calms down.
 
@@ -122,7 +124,11 @@ class flash_scene final : public neutrino::base_scene {
             m_energy = std::max(0, m_energy - 1);
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
+            if (in.pressed(neutrino::key::space)) {
+                hit();                   // the demo: Space is the ball striking the boss
+            }
             const float seconds = dt.count();
             m_white = std::max(0.0f, m_white - seconds / 0.15f);   // gone in 0.15 s
             m_red = std::max(0.0f, m_red - seconds / 2.0f);        // slower
@@ -144,7 +150,7 @@ class flash_scene final : public neutrino::base_scene {
             WITH_LAYER(m_hud) {
                 neutrino::draw_text(neutrino::point{16, 16}, "BOSS", m_font);
                 neutrino::draw_rect_fill(neutrino::rect{60, 16, 10 * max_energy + 4, 16}, neutrino::colors::black);
-                neutrino::draw_rect_fill(neutrino::rect{62, 18, 10 * m_energy, 12}, neutrino::colors::crimson);
+                neutrino::draw_rect_fill(neutrino::rect{62, 18, 10 * m_energy, 12}, neutrino::colors::firebrick);
             }
         }
 
@@ -164,6 +170,8 @@ class flash_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/effects/flash.cc`; `neutrino_howto 52` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The flash layer's own `tint` colours the flash: `style_of(m_flash).tint = neutrino::colors::red` adds red light instead of white, for "red added" rather than "everything else taken away".
@@ -175,7 +183,7 @@ class flash_scene final : public neutrino::base_scene {
 
 ## Darken the level round a few lights
 
-![The stage in deep blue darkness, with a pool of torchlight round the sun and the crates, a blue lamp on the left and a blue-green one on the right; the word DARKNESS stays bright gold at the top left.](/img/howto/effects/darkness.png)
+![The stage in deep blue darkness, with a pool of torchlight round the sun and the crate beside it, a blue lamp on the left and a blue-green one on the right; the word DARKNESS stays bright gold at the top left.](/img/howto/effects/darkness.png)
 
 **The problem.** Krypton Egg's darkness bonus turns the level dark for a while and brightens it back over its last ticks. A torch that the player carries, and a few lamps, should cut pools of light out of the dark.
 
@@ -194,7 +202,7 @@ void draw_light(neutrino::render_pos centre, float radius, neutrino::color c) {
     constexpr int sides = 32;
     const neutrino::color rim{c.r, c.g, c.b, 0};   // add multiplies by alpha: nothing
     std::array <neutrino::vertex, 3 * sides> fan;
-    for (int i = 0; i < sides; ++i) {
+    for (std::size_t i = 0; i < sides; ++i) {
         const float a0 = 6.2831853f * static_cast <float>(i) / sides;
         const float a1 = 6.2831853f * static_cast <float>(i + 1) / sides;
         fan[3 * i] = {.position = centre, .color = c};
@@ -213,7 +221,16 @@ class darkness_scene final : public neutrino::base_scene {
             m_dark_left = dark_time;
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        // The demo: the capsule is caught as the scene opens, and again at each Space.
+        void on_enter() override {
+            start_darkness();
+        }
+
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
+            if (in.pressed(neutrino::key::space)) {
+                start_darkness();        // the demo
+            }
             const float seconds = dt.count();
             m_time += seconds;
             m_dark_left = std::max(0.0f, m_dark_left - seconds);
@@ -243,7 +260,8 @@ class darkness_scene final : public neutrino::base_scene {
     private:
         static constexpr float dark_time = 4.0f;   // seconds
 
-        neutrino::render_pos torch() const {
+        // The torch the player carries, wandering over the stage.
+        [[nodiscard]] neutrino::render_pos torch() const {
             return {320.0f + 180.0f * std::sin(0.7f * m_time), 230.0f + 30.0f * std::sin(1.3f * m_time)};
         }
 
@@ -255,6 +273,8 @@ class darkness_scene final : public neutrino::base_scene {
         float m_dark_left = 0.0f;
 };
 ```
+
+The full source is `tutorials/howto/effects/darkness.cc`; `neutrino_howto 53` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -282,14 +302,15 @@ class darkness_scene final : public neutrino::base_scene {
 ```cpp
 class trail_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
             const float seconds = dt.count();
             m_time += seconds;
             m_ball.x += m_vx * seconds;
             m_ball.y += m_vy * seconds;
             m_vy += 400.0f * seconds;                                   // gravity
             if (m_ball.y > screen_h - ball_radius && m_vy > 0.0f) {
-                m_vy = -m_vy * 0.95f;
+                m_vy = -480.0f;                                         // up again, as high
             }
             if ((m_ball.x < ball_radius && m_vx < 0.0f) || (m_ball.x > screen_w - ball_radius && m_vx > 0.0f)) {
                 m_vx = -m_vx;
@@ -340,6 +361,8 @@ class trail_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/effects/trail.cc`; `neutrino_howto 54` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `m_drawn_to` and `m_faded_at` describe what the layer holds, so `render()` keeps them up to date; the ball itself moves only in `fixed_update()`.
@@ -352,7 +375,7 @@ class trail_scene final : public neutrino::base_scene {
 
 ## Throw sparks that glow
 
-![Two bursts of sparks on a dark background: a fresh one, white-hot and dense, at the top right, and an older one spread wide and fading to orange and red at the left.](/img/howto/effects/sparks.png)
+![Two bursts of sparks on a dark background: a fresh one, white-hot and dense, at the left, and an older one spread wide over the right, its last sparks faint, orange and red.](/img/howto/effects/sparks.png)
 
 **The problem.** A hit, a breaking brick or a firework throws a burst of sparks that fly, fall and fade, and glow where many of them cross, as Krypton Egg's hit sparks do.
 
@@ -360,15 +383,22 @@ class trail_scene final : public neutrino::base_scene {
 
 The blend is set inside `WITH_STATE()`, so it is back to `blend` when the block ends and the next draws are not added by mistake.
 
-**The code.**
+**The code.** A click throws a burst where the pointer is; the demo throws one of its own every 0.8 s, somewhere in the sky.
 
 ```cpp
 class sparks_scene final : public neutrino::base_scene {
     public:
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
             const float seconds = dt.count();
             if (in.pressed(neutrino::mouse_button::left) && in.pointer().on_screen) {
                 burst(in.pointer().render);
+            }
+            // The demo: a burst of its own every demo_every, somewhere in the sky.
+            m_demo_time += seconds;
+            if (m_demo_time >= demo_every) {
+                m_demo_time -= demo_every;
+                burst(neutrino::render_pos{m_dice.between(120.0f, 520.0f), m_dice.between(80.0f, 180.0f)});
             }
             for (spark& s : m_sparks) {
                 s.pos.x += s.vx * seconds;
@@ -402,6 +432,8 @@ class sparks_scene final : public neutrino::base_scene {
             float life;
         };
 
+        static constexpr float demo_every = 0.8f;   // seconds
+
         void burst(neutrino::render_pos at) {
             for (int i = 0; i < 150; ++i) {
                 const float angle = m_dice.between(0.0f, 6.2831853f);
@@ -429,8 +461,11 @@ class sparks_scene final : public neutrino::base_scene {
         neutrino::layer_id m_world = declare_layer();
         std::vector <spark> m_sparks;
         neutrino::random_generator m_dice{7};
+        float m_demo_time = 0.0f;
 };
 ```
+
+The full source is `tutorials/howto/effects/sparks.cc`; `neutrino_howto 55` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -453,14 +488,15 @@ class sparks_scene final : public neutrino::base_scene {
 
 ```cpp
 // 0 at the start of each period, 1 in its middle, 0 at its end.
-float triangle_wave(float t, float period) {
+[[nodiscard]] float triangle_wave(float t, float period) {
     const float phase = std::fmod(t / period, 1.0f);
     return 1.0f - std::abs(2.0f * phase - 1.0f);
 }
 
 class laser_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
             m_time += dt.count();
         }
 
@@ -498,6 +534,8 @@ class laser_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/effects/laser.cc`; `neutrino_howto 56` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - The beam is one draw: all its triangles reach the renderer together.
@@ -509,69 +547,68 @@ class laser_scene final : public neutrino::base_scene {
 
 ## Burn a fire on the CPU
 
-![Flames in red, orange and yellow fill the lower two thirds of a black screen, licking up behind the words PRESS FIRE in large white letters.](/img/howto/effects/fire.png)
+![Flames in red, orange and yellow rise from the bottom of the screen and fade through dark red to black at its top, behind the words PRESS FIRE in large white letters.](/img/howto/effects/fire.png)
 
 **The problem.** Krypton Egg's front end burns the classic demo-scene fire behind its menu: every pixel computed on the CPU from the pixels below it, every frame. brix's pause screen does a plasma the same way.
 
-**The idea.** Keep the fire as an array of heat values on the CPU, and show it through a **streaming texture**, one the CPU rewrites every frame.
+**The idea.** Keep the fire's heat on the CPU in an `indexed_canvas` ([The canvas and palettes](../concepts/drawing/canvas.md)): a picture whose pixels are palette entries, a byte each. A cell's entry is its heat, 0 to 255, and the canvas's palette turns heat into colour when it is shown.
 
 - **The rule.** Each step, the bottom row gets new random heat; every other cell becomes the average of the cells below it, a little cooler. Heat rises, spreads and dies away.
-- **Low resolution.** The fire is 160 × 90 cells, stretched four times over the screen. Every cell is computed and uploaded every frame, so the cost grows with the cell count: 14 400 cells is nothing, a 1280 × 720 fire is 64 times as much. The fire is blurry by nature, so the low resolution does not show, and linear filtering smooths the stretch.
-- **Simulate in `fixed_update()`, upload in `render()`.** The fire advances at the fixed step rate on every machine; the texture is filled once per drawn frame, however many steps ran.
-- **`lock()`** gives the texture's pixels to write in place, uploaded when the lock ends. Rows may be padded, so write through `row(y)`. A palette of 256 colours turns heat into RGBA, packed with `to_rgba32`, the layout of the default `RGBA8888` format.
+- **Low resolution.** The fire is 160 × 90 cells, a quarter of the screen each way, stretched over it. Every cell is computed at every step and uploaded at most once a frame, so the cost grows with the cell count: 14 400 cells is nothing, a 1280 × 720 fire is 64 times as much. The fire is blurry by nature, so the low resolution does not show. A canvas is shown with each cell a sharp block; to smooth the stretch, it is presented into a target texture of its own size, filtered linearly, and that texture is drawn stretched.
+- **Simulate in `fixed_update()`, show in `render()`.** The fire advances in the canvas's own pixels at the fixed step rate on every machine; `present()` uploads them at most once per drawn frame, however many steps ran, and only when a step changed them since.
+- **`WITH_PIXELS`** locks the canvas's pixels to write in place, until its block ends. Rows may be padded, so write through `row(y)`. The palette is a `palette_builder` ramp through four colours, black, red, yellow and white: the loop writes only heat, never a colour.
 
 **The code.**
 
 ```cpp
+// Heat 0-255 as colour: black, then red, yellow and white as it gets hotter.
+[[nodiscard]] neutrino::palette fire_palette() {
+    neutrino::palette_builder b(256);
+    b.ramp({{0, neutrino::colors::black}, {102, neutrino::colors::red}, {204, neutrino::colors::yellow},
+            {255, neutrino::colors::white}});
+    return std::move(b).build();
+}
+
 class fire_scene final : public neutrino::base_scene {
     public:
         fire_scene() {
-            // heat 0..255 -> black, red, yellow, white; transparent where it is cold
-            for (int h = 0; h < 256; ++h) {
-                const float t = static_cast <float>(h) / 255.0f;
-                const neutrino::color c = t < 0.4f ? neutrino::colors::black.mix(neutrino::colors::red, t / 0.4f)
-                                        : t < 0.8f ? neutrino::colors::red.mix(neutrino::colors::yellow, (t - 0.4f) / 0.4f)
-                                                   : neutrino::colors::yellow.mix(neutrino::colors::white, (t - 0.8f) / 0.2f);
-                m_palette[static_cast <std::size_t>(h)] = neutrino::to_rgba32(
-                    neutrino::color{c.r, c.g, c.b, static_cast <std::uint8_t>(std::min(255, 4 * h))});
-            }
-            if (m_canvas) {
-                m_canvas->set_filter(neutrino::texture_filter::linear);
+            if (m_smooth) {
+                m_smooth->set_filter(neutrino::texture_filter::linear);
+                m_smooth->on_lost([](neutrino::texture&) {});   // drawn again every frame
             }
         }
 
-        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {
-            // New heat along the bottom row...
-            for (int x = 0; x < fire_w; ++x) {
-                heat(x, fire_h - 1) = m_dice.chance(0.5f) ? 255 : 0;
-            }
-            // ...rises: each cell is the average of the cells below it, a little cooler.
-            for (int y = 0; y < fire_h - 1; ++y) {
-                for (int x = 0; x < fire_w; ++x) {
-                    const int below = y + 2 < fire_h ? heat(x, y + 2) : heat(x, y + 1);
-                    const int sum = heat(std::max(x - 1, 0), y + 1) + heat(x, y + 1)
-                                    + heat(std::min(x + 1, fire_w - 1), y + 1) + below;
-                    heat(x, y) = static_cast <std::uint8_t>(std::max(0, sum - 6) / 4);
+        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
+            WITH_PIXELS(m_fire, heat) {   // a cell's palette entry is its heat
+                // New heat along the bottom row...
+                for (std::uint8_t& h : heat.row(fire_h - 1)) {
+                    h = m_dice.chance(0.5f) ? 255 : 0;
+                }
+                // ...rises: each cell is the average of the cells below it, a little cooler.
+                for (int y = 0; y < fire_h - 1; ++y) {
+                    const std::span <std::uint8_t> row = heat.row(y);
+                    const std::span <const std::uint8_t> below = heat.row(y + 1);
+                    const std::span <const std::uint8_t> two_below = heat.row(std::min(y + 2, fire_h - 1));
+                    for (std::size_t x = 0; x < row.size(); ++x) {
+                        const std::size_t left = x > 0 ? x - 1 : x;
+                        const std::size_t right = x + 1 < row.size() ? x + 1 : x;
+                        const int sum = below[left] + below[x] + below[right] + two_below[x];
+                        row[x] = static_cast <std::uint8_t>(std::max(0, sum - 6) / 4);
+                    }
                 }
             }
         }
 
         void render() override {
-            if (!m_canvas) {
+            if (!m_smooth) {
                 return;   // no texture: the driver refused it
             }
-            {
-                neutrino::pixel_lock px = m_canvas->lock();   // uploaded when it ends
-                for (int y = 0; y < fire_h; ++y) {
-                    const std::span <std::uint32_t> row = px.row(y);
-                    for (int x = 0; x < fire_w; ++x) {
-                        row[static_cast <std::size_t>(x)] = m_palette[heat(x, y)];
-                    }
-                }
+            WITH_TARGET(*m_smooth) {
+                m_fire.present();   // a texture pixel per cell
             }
-            neutrino::draw_rect_fill(screen, neutrino::colors::black);
-            // Stretched 4 times; the raw bottom rows left out.
-            neutrino::draw_texture(*m_canvas, screen, {.src = neutrino::rect{0, 0, fire_w, fire_h - 3}});
+            // Stretched over the screen, smoothly; the raw bottom rows left out.
+            neutrino::draw_texture(*m_smooth, screen, {.src = neutrino::rect{0, 0, fire_w, fire_h - 3}});
             neutrino::draw_text(neutrino::point{screen_w / 2, 120}, "PRESS FIRE", m_font,
                                 {.color = neutrino::colors::white, .align = neutrino::text_align::center,
                                  .scale = 4.0f});
@@ -581,26 +618,25 @@ class fire_scene final : public neutrino::base_scene {
         static constexpr int fire_w = 160;
         static constexpr int fire_h = 90;
 
-        std::uint8_t& heat(int x, int y) {
-            return m_heat[static_cast <std::size_t>(y * fire_w + x)];
-        }
-
-        std::vector <std::uint8_t> m_heat = std::vector <std::uint8_t>(fire_w * fire_h, 0);
-        std::array <std::uint32_t, 256> m_palette{};
-        std::optional <neutrino::texture> m_canvas =
-            neutrino::texture::create(neutrino::dim{fire_w, fire_h}, neutrino::texture_access::streaming);
+        neutrino::indexed_canvas m_fire =
+            neutrino::indexed_canvas::create(neutrino::dim{fire_w, fire_h}, fire_palette());   // all cold
+        std::optional <neutrino::texture> m_smooth =
+            neutrino::texture::create(neutrino::dim{fire_w, fire_h}, neutrino::texture_access::target);
         neutrino::random_generator m_dice{1};
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
 };
 ```
 
+The full source is `tutorials/howto/effects/fire.cc`; `neutrino_howto 57` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `texture::create` returns an empty optional when the driver refuses the texture; the scene then draws nothing rather than failing.
-- `update(pixels)` is the other way in: it replaces every pixel from a `std::span<const std::uint32_t>` of width × height values. Use it when the pixels already sit in an array of their own; `lock()` saves the copy.
-- A streaming texture needs no `on_lost` restorer when it is refilled every frame: after a device reset it is made again empty, and the next frame fills it.
+- The canvas's own members draw on it too, in palette entries: `m_fire.draw_rect_fill(neutrino::rect{60, 80, 40, 4}, 255)` throws a burst of full heat into the fire, which rises and dies away with the rest.
+- After a device reset the canvas still has its pixels, and the next `present()` uploads them again. The target texture is drawn again every frame, so its restorer does nothing; without one, a device reset would lose it, which ends the application.
 - The bottom rows — the raw random heat and the rows just above it, still blotchy — are cut off with the draw's `src`: the last three are left out.
-- For a blocky, 1990s look keep the texture's default nearest filtering. A plasma, Voronoi cells or a palette-cycled backdrop are the same recipe with another rule.
+- For a blocky, 1990s look, leave the texture out and present the canvas straight onto the screen, `m_fire.present(screen)`: each cell a 4 × 4 block, never mixed with its neighbours. The raw bottom rows then show; a canvas three rows taller, presented 12 units past the screen's bottom, hides them.
+- A plasma or Voronoi cells are the same recipe with another rule. A palette-cycled backdrop is drawn once: `cycle_palette(first, last)` at each step turns the colours of its entries round, with no pixel rewritten ([Palettes](../concepts/drawing/canvas.md#palettes)).
 
 ---
 
@@ -623,7 +659,8 @@ class starfield_scene final : public neutrino::base_scene {
             }
         }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            // ... Escape goes back to the cards
             for (star& s : m_stars) {
                 s.z -= speed * dt.count();
                 if (s.z < near_z) {
@@ -659,7 +696,7 @@ class starfield_scene final : public neutrino::base_scene {
         }
 
         // Perspective: x / z, so near stars spread from the centre and move faster.
-        static neutrino::render_pos project(float x, float y, float z) {
+        [[nodiscard]] static neutrino::render_pos project(float x, float y, float z) {
             return {screen_w / 2.0f + 160.0f * x / z, screen_h / 2.0f + 160.0f * y / z};
         }
 
@@ -667,6 +704,8 @@ class starfield_scene final : public neutrino::base_scene {
         std::array <star, 400> m_stars{};
 };
 ```
+
+The full source is `tutorials/howto/effects/starfield.cc`; `neutrino_howto 58` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -682,6 +721,7 @@ class starfield_scene final : public neutrino::base_scene {
 - [Layers](../concepts/drawing/layers.md): the style's fields, on-demand layers, blend modes of layers.
 - [Colour and blending](../concepts/drawing/colour-and-blending.md): what `add`, `mul` and `mod` compute, tint and opacity.
 - [Shapes and lines](../concepts/drawing/shapes-and-lines.md): `line_params`, gradients, curves, `draw_geometry`.
-- [Pictures and textures](../concepts/drawing/pictures-and-textures.md): streaming textures, `lock()` and `update()`.
+- [The canvas and palettes](../concepts/drawing/canvas.md): pixels drawn on the CPU, palette entries and palette cycling, `present()`.
+- [Pictures and textures](../concepts/drawing/pictures-and-textures.md): target and streaming textures, `lock()` and `update()`.
 - [Screens and transitions](./screens-and-transitions.md): pause screens, fades, transitions and split screens.
 - Drawing tutorial: [part 7, blend modes and trails](../tutorial/drawing/07-blend-modes.md), [part 8, shake and transitions](../tutorial/drawing/08-shake-and-transitions.md), [part 12, the night lake](../tutorial/drawing/12-night-lake.md).

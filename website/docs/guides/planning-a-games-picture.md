@@ -90,11 +90,11 @@ A layer's [style](../concepts/drawing/layers.md#the-style) — opacity, tint, of
 
 ## 5. What goes through the camera?
 
-If the world is larger than the screen, give the scene a [camera](../concepts/drawing/camera.md) and draw world objects at `world_pos`. The camera follows the player in `fixed_update()`; the drawing code never subtracts a scroll offset itself. The HUD keeps drawing at `point`s, on the same layer or its own.
+If the world is larger than the screen, give the scene a [camera](../concepts/drawing/camera.md) and draw world objects at `world_pos`: pictures, sprites, shapes, lines and text alike, and areas at `world_bounds`. The camera follows the player in `fixed_update()`; the drawing code never subtracts a scroll offset itself. The HUD keeps drawing at `point`s, on the same layer or its own.
 
 - **Draw only what the camera shows.** `visible_world_bounds()` gives the world area on screen; a tile map draws its visible rows and columns only.
 - **Far scenery moves slower**: draw it with `camera.with_parallax(0.3f, 1.0f)`, or on a layer the compositor scrolls.
-- **Clicks go the other way**: `to_world_coords()` turns the pointer into the world point under it.
+- **Clicks go the other way**: `to_world_coords()` turns the pointer into the world point under it. For a world drawn into a layer with a size of its own, or one its style places elsewhere, the scene's `world_under(layer, pointer, camera)` undoes the layer's placement first, and gives nothing (`std::nullopt`) where the pointer is off the layer.
 
 ---
 
@@ -110,7 +110,7 @@ Each effect has a natural home. Choosing the right one keeps it a line or two of
 | glow, fire, sparks, lasers, light | drawing with `blend_mode::add` |
 | a picture in a picture, a reflection, a zoomed view, a scroller that wraps | the **compositor**: draw a layer's texture again, transformed |
 | one scene turning into another | a **transition** |
-| something the GPU cannot do: a plasma, fire, a palette effect | a **streaming texture** filled on the CPU, at low resolution, stretched |
+| something the GPU cannot do: a plasma, fire, a palette effect | a **[canvas](../concepts/drawing/canvas.md)** drawn on the CPU, at low resolution, and shown stretched with `present()`; an `indexed_canvas` recolours through its palette |
 
 [Effects](../howto/effects.md) has each of these as a recipe, with its code.
 
@@ -125,7 +125,7 @@ Before writing the scene:
 3. **Rates**: what changes every frame, sometimes, never? Which on-demand layers and textures does that give?
 4. **Groups**: what fades, shakes, tints or slides together? What must stay still? That gives the layers, bottom to top.
 5. **Camera**: is the world larger than the screen? What follows the camera, what is on the screen?
-6. **Effects**: for each one, which home: a style field, a mesh, an on-demand layer, a blend, the compositor, a transition, a streaming texture?
+6. **Effects**: for each one, which home: a style field, a mesh, an on-demand layer, a blend, the compositor, a transition, a canvas?
 
 Then write the scene: declare the layers in the constructor, keep the effects' state in members, change it in `fixed_update()`, and draw in `render()`.
 

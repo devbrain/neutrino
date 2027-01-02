@@ -9,8 +9,8 @@ description: Read keyboard input from the input snapshot, handle continuous runn
 In [Step 2: One sprite on screen](./step-02-one-sprite.md), we drew our platformer hero standing on the ground.
 
 In this step, we give the player control:
-- Running left and right with **Arrow keys** or **WASD**.
-- Jumping with **Space** or **Up**.
+- Running left and right with the **Left** and **Right** arrow keys, or **A** and **D**.
+- Jumping with **Space**, **Up** or **W**.
 - Flipping the sprite visually to face the movement direction.
 - Switching between the idle, walk and jump sprites.
 
@@ -42,6 +42,7 @@ Here is the complete source code for Step 3, located in `tutorials/03_keyboard_m
 #include <neutrino/video/sprite/sprite_instance.hh>
 
 #include <neutrino/entry_point.hh>
+#include <neutrino/program_folder.hh>
 #include <neutrino/video/color.hh>
 
 #include <algorithm>
@@ -78,21 +79,10 @@ namespace {
     constexpr float jump_velocity = -420.0f; // Initial upward impulse.
     constexpr float gravity = 980.0f;      // Downward acceleration.
 
-    // Helper to resolve asset paths across build and run environments.
+    // The build copies the tutorials' assets beside the program, into assets/
+    // (tutorials/CMakeLists.txt), so they are found wherever the program runs from.
     [[nodiscard]] std::filesystem::path asset_path(const std::string& filename) {
-#ifdef NEUTRINO_TUTORIAL_ASSET_DIR
-        auto p = std::filesystem::path{NEUTRINO_TUTORIAL_ASSET_DIR} / filename;
-        if (std::filesystem::exists(p)) {
-            return p;
-        }
-#endif
-        if (std::filesystem::exists("tutorials/assets/" + filename)) {
-            return "tutorials/assets/" + filename;
-        }
-        if (std::filesystem::exists("assets/" + filename)) {
-            return "assets/" + filename;
-        }
-        return filename;
+        return neutrino::program_folder() / "assets" / filename;
     }
 
     // =========================================================================
@@ -183,7 +173,7 @@ namespace {
                 m_player_vy += gravity * dt_sec;
                 m_player_y += m_player_vy * dt_sec;
 
-                // Simple ground collision check (Step 4 introduces the real physics engine)
+                // Simple ground collision check
                 if (m_player_y >= ground_y) {
                     m_player_y = ground_y;
                     m_player_vy = 0.0f;
@@ -311,6 +301,7 @@ NEUTRINO_MAIN(tutorial_app)
 ## 1. The Per-Frame Input Snapshot
 
 In many game tutorials, input is read by querying a global keyboard state:
+{/* not an excerpt */}
 ```cpp
 // ANTI-PATTERN: Global unsynchronized polling
 if (SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_SPACE]) {
@@ -322,6 +313,7 @@ Use the read-only **[`input_snapshot`](pathname:///api/)** passed to `fixed_upda
 Polling SDL as above bypasses scene input isolation and substep edge stripping, which is why it
 is the anti-pattern; the snapshot carries all a scene needs:
 
+{/* not an excerpt */}
 ```cpp
 void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
     // Read scancode, mouse, and gamepad state from `in`.
@@ -340,8 +332,8 @@ void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in)
    other external inputs, and deterministic simulation behavior. Snapshots alone do not
    guarantee byte-for-byte replays.
 
-Every application runs this scheduler. Simplex instead delivers the snapshot to `on_update()`
-once per frame, with the frame's elapsed time.
+Every application runs this scheduler. A Simplex program also gets the frame's snapshot once per
+frame, in `on_update()`, with the frame's elapsed time, before the fixed steps run.
 See [where input is delivered](../concepts/input.md#where-input-is-delivered).
 
 ---

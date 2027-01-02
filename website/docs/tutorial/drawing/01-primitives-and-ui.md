@@ -21,7 +21,7 @@ The full source is `tutorials/drawing/01_primitives_and_ui.cc`. The reference fo
 
 A HUD and debug shapes change every frame: a gauge follows the player's health, a velocity arrow exists for exactly one frame. Building retained objects for them would mean allocating, updating and destroying them.
 
-Neutrino's primitives are free functions that draw **in call order** onto the bound target, the scene's picture here. Nothing is kept between calls, so there is nothing to create or destroy: a shape drawn this frame is gone the next unless you draw it again.
+Neutrino's primitives are free functions that draw **in call order** onto the bound target, the scene's picture here. The same calls draw into a layer, a render texture ([part 4](./04-render-textures.md)), or a [canvas](../../concepts/drawing/canvas.md) bound with `WITH_TARGET(canvas)`, a picture whose pixels are on the CPU. Nothing is kept between calls, so there is nothing to create or destroy: a shape drawn this frame is gone the next unless you draw it again.
 
 ```mermaid
 flowchart LR
@@ -134,6 +134,8 @@ neutrino::draw_cross(m_actor_pos, 5.0f, 1.0f, neutrino::colors::white);
 ```
 
 `draw_cross` draws an X: two diagonals spanning a square `size` pixels wide, centred on the point, with the stroke width. The box is a `render_rect`, the float form of `rect`: spell the float types out, because a braced `{x, y, w, h}` selects the integer overload.
+
+A third set of overloads takes a `world_pos`, and a rectangle as a `world_bounds`: those draw through the scene's camera, as sprites do, and their lengths scale with its zoom. [Part 3](./03-camera-and-parallax.md) sets up a camera; [the camera](../../concepts/drawing/camera.md#world-positions-and-screen-positions) page has the rules.
 
 ---
 
@@ -323,7 +325,8 @@ Primitives are not batched: every call reaches the renderer on its own. Hundreds
 ## Summary
 
 - The primitives draw in call order; what is drawn later covers what was drawn before.
-- Integer `point` / `rect` overloads draw at whole pixels; `render_pos` / `render_rect` overloads draw at fractions.
+- Integer `point` / `rect` overloads draw at whole pixels; `render_pos` / `render_rect` overloads draw at fractions; `world_pos` / `world_bounds` overloads go through the scene's camera.
+- The bound target can be the scene's picture, a layer, a render texture or a canvas: the calls are the same.
 - Translucent colours show because draws blend by default.
 - A trailing colour applies to one call; the draw colour is the scene's painter state.
 

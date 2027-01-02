@@ -5,7 +5,7 @@ description: Recipes for a bevelled panel with buttons that press in, a 9-slice 
 
 # Panels and menus
 
-These recipes draw a game's own interface by hand: panels, frames and buttons are rectangles and lines, their labels are text, and the scene keeps their state in `fixed_update()` and draws it in `render()`. That suits a game's own look and a few controls. For real widgets, such as text fields, sliders, lists and layouts, the engine has a Nuklear UI, shown in [drawing tutorial part 14](../tutorial/drawing/14-ui-panel.md). Read [The painter](../concepts/drawing/painter.md) and [Text](../concepts/drawing/text.md) first. Where a recipe reads the mouse, the program that took its screenshot fed the scene a made-up pointer and drew an arrow where it was; the scene's code is the same, which is why those scenes are not `final`.
+These recipes draw a game's own interface by hand: panels, frames and buttons are rectangles and lines, their labels are text, and the scene keeps their state in `fixed_update()` and draws it in `render()`. That suits a game's own look and a few controls. For real widgets, such as text fields, sliders, lists and layouts, the engine has a Nuklear UI ([The UI](../concepts/ui.md)), shown in [drawing tutorial part 14](../tutorial/drawing/14-ui-panel.md). Read [The painter](../concepts/drawing/painter.md) and [Text](../concepts/drawing/text.md) first. Each recipe is a whole program, a card of the How-to launcher `neutrino_howto`, and its section says where its source is. Where a program stands in for a game, the code says "the demo": the dialog opens and closes on a timer, and the inventory holds the same items over and over. The pictures show what the programs draw, without a mouse pointer: where a recipe reads the mouse, the test that took its picture moved the pointer, and held or clicked the button.
 
 | Recipe | What you get | Tools |
 |---|---|---|
@@ -17,45 +17,45 @@ These recipes draw a game's own interface by hand: panels, frames and buttons ar
 | [Show a tooltip that stays on screen](#show-a-tooltip-that-stays-on-screen) | a sign over the hovered slot that goes below it near the top and stays inside the screen | `measure`, `render_size`, `std::clamp` |
 | [Draw a group box and tabs](#draw-a-group-box-and-tabs) | an etched frame with its title in a gap; tabs with the chosen one raised | `draw_line`, drawing order |
 
-Every scene here runs on a 640 × 360 screen; `screen_w` and `screen_h` are that size. The first recipe defines the Windows 3.1 colours, `over()` and `draw_bevel()`, and later recipes use them again. The fonts are the built-in VGA font, a member of each scene, and the tooltip's pictures come from the tutorials' sprite sheet, `assets/arcade_platformer.png`.
+Every scene here runs on a 640 × 360 screen. Its size, `screen_w` and `screen_h`, the Windows 3.1 colours, `over()` and `draw_bevel()` are in `tutorials/howto/panels_and_menus/panels.hh`, which every recipe includes; the first recipe shows it. The fonts are the built-in VGA font, a member of each scene, and the tooltip's pictures come from the tutorials' sprite sheet, `tutorials/assets/arcade_platformer.png` in the repository, shipped in an `assets` folder beside the program and loaded from `neutrino::program_folder() / "assets"` ([The program's folder](../concepts/game-files.md#the-programs-folder)).
 
 ---
 
 ## Draw a bevelled panel and a button that presses
 
-![A grey window with a navy title bar, Army orders, on a teal desktop. Inside it a dark green sunken display says Choose an order; below it three buttons, Move, Fight and Rest, with Fight pressed in under the pointer; at the bottom a status bar with three sunken cells, Turn 12, Gold 340 and Army 4/8.](/img/howto/panels-and-menus/bevel-button.png)
+![A grey window with a navy title bar, Army orders, on a teal desktop. Inside it a dark green sunken display says Choose an order; below it three buttons, Move, Fight and Rest, with Fight pressed in, the mouse button held on it; at the bottom a status bar with three sunken cells, Turn 12, Gold 340 and Army 4/8.](/img/howto/panels-and-menus/bevel-button.png)
 
 **The problem.** Warlords draws its whole interface in the Windows 3.1 style: raised windows, sunken displays, buttons that press in when clicked. Each of them is a rectangle with a light edge on two sides and a dark edge on the other two.
 
 **The idea.** A bevel is a few lines just inside a rectangle: light along the top and left, dark along the bottom and right, for a surface that stands out; the colours swapped for one sunk in. Two pixels deep reads as a button or a window, one as a status cell.
 
 - A pressed button swaps its bevel's colours and moves its label one pixel right and down, so it looks pushed in. Warlords' bevel painter does the same.
-- A button is pressed while the mouse button is held with the pointer on it. The click is the release over it, so a player who presses and slides off has changed their mind.
+- A button is pressed while the mouse button, pressed on it, is held with the pointer on it. The click is the release over it, so a player who presses and slides off has changed their mind, and a press that began elsewhere, on another button or the desktop, clicks nothing.
 - The status bar is a raised strip of sunken cells: the same function, twice.
 
-**The code.** The colours and `over()`, which later recipes use too:
+**The code.** The screen's size, the colours, `over()` and the bevel, in `panels.hh`, which the later recipes include too:
 
 ```cpp
+// The screen every recipe draws on, in render units.
+inline constexpr int screen_w = 640;
+inline constexpr int screen_h = 360;
+
 // Windows 3.1's colours.
-constexpr neutrino::color face{192, 192, 192};
-constexpr neutrino::color light{255, 255, 255};
-constexpr neutrino::color shade{128, 128, 128};
-constexpr neutrino::color black{0, 0, 0};
-constexpr neutrino::color navy{0, 0, 128};
-constexpr neutrino::color desktop{0, 128, 128};
+inline constexpr neutrino::color face{192, 192, 192};
+inline constexpr neutrino::color light{255, 255, 255};
+inline constexpr neutrino::color shade{128, 128, 128};
+inline constexpr neutrino::color black{0, 0, 0};
+inline constexpr neutrino::color navy{0, 0, 128};
+inline constexpr neutrino::color desktop{0, 128, 128};
 
 // Whether the pointer at `p` is over `r`.
-[[nodiscard]] bool over(neutrino::rect r, neutrino::render_pos p) {
+[[nodiscard]] inline bool over(neutrino::rect r, neutrino::render_pos p) {
     return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
-```
 
-The bevel, the button and the scene:
-
-```cpp
 // `depth` pixels of bevel inside `r`: `top_left` along the top and left edges,
 // `bottom_right` along the bottom and right. Raised: light, then dark; sunken: swapped.
-void draw_bevel(neutrino::rect r, int depth, neutrino::color top_left, neutrino::color bottom_right) {
+inline void draw_bevel(neutrino::rect r, int depth, neutrino::color top_left, neutrino::color bottom_right) {
     for (int i = 0; i < depth; ++i) {
         const int x0 = r.x + i;
         const int y0 = r.y + i;
@@ -67,23 +67,41 @@ void draw_bevel(neutrino::rect r, int depth, neutrino::color top_left, neutrino:
         neutrino::draw_line(x1, y0, x1, y1, bottom_right);       // right
     }
 }
+```
 
+The button and the scene, in `bevel_button.cc`:
+
+```cpp
 struct button {
     neutrino::rect area;
     std::string_view label;
-    bool pressed = false;   // held down with the pointer on it
+    bool pressed = false;   // pressed on, and held down with the pointer on it
 };
 
-class bevel_button_scene : public neutrino::base_scene {
+class bevel_button_scene final : public neutrino::base_scene {
     public:
         void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             const neutrino::render_pos p = in.pointer().render;
-            for (button& b : m_buttons) {
-                b.pressed = over(b.area, p) && in.held(neutrino::mouse_button::left);
-                // A click is a release over the button: sliding off before letting go cancels it.
-                if (over(b.area, p) && in.released(neutrino::mouse_button::left)) {
+            // A press picks the button under the pointer, and only that one presses in. A click
+            // is its release over it: sliding off before letting go cancels it, and a press
+            // that began elsewhere clicks nothing.
+            if (in.pressed(neutrino::mouse_button::left)) {
+                m_armed = button_at(p);
+            }
+            for (std::size_t i = 0; i < m_buttons.size(); ++i) {
+                button& b = m_buttons[i];
+                const bool mine = m_armed == i && over(b.area, p);
+                b.pressed = mine && in.held(neutrino::mouse_button::left);
+                if (mine && in.released(neutrino::mouse_button::left)) {
                     m_message = std::string(b.label) + " ordered";
                 }
+            }
+            if (in.released(neutrino::mouse_button::left)) {
+                m_armed.reset();
             }
         }
 
@@ -122,6 +140,15 @@ class bevel_button_scene : public neutrino::base_scene {
         }
 
     private:
+        [[nodiscard]] std::optional <std::size_t> button_at(neutrino::render_pos p) const {
+            for (std::size_t i = 0; i < m_buttons.size(); ++i) {
+                if (over(m_buttons[i].area, p)) {
+                    return i;
+                }
+            }
+            return std::nullopt;
+        }
+
         // Pressed, the bevel's colours swap and the label moves a pixel right and down.
         void draw_button(const button& b) {
             neutrino::draw_rect_fill(b.area, face);
@@ -133,17 +160,20 @@ class bevel_button_scene : public neutrino::base_scene {
                 draw_bevel(in, 2, light, shade);
             }
             const int push = b.pressed ? 1 : 0;
-            neutrino::draw_text(neutrino::point{b.area.x + b.area.w / 2 + push, b.area.y + (b.area.h - 16) / 2 + push},
-                                b.label, m_font, {.color = black, .align = neutrino::text_align::center});
+            const neutrino::point at{b.area.x + b.area.w / 2 + push, b.area.y + (b.area.h - 16) / 2 + push};
+            neutrino::draw_text(at, b.label, m_font, {.color = black, .align = neutrino::text_align::center});
         }
 
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         std::array <button, 3> m_buttons{{{{152, 212, 100, 30}, "Move"},
                                           {{270, 212, 100, 30}, "Fight"},
                                           {{388, 212, 100, 30}, "Rest"}}};
+        std::optional <std::size_t> m_armed;   // the button the held press began on
         std::string m_message = "Choose an order";
 };
 ```
+
+The full source is `tutorials/howto/panels_and_menus/bevel_button.cc`, with `panels.hh`; `neutrino_howto 21` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -164,7 +194,7 @@ class bevel_button_scene : public neutrino::base_scene {
 
 - `scale` multiplies the corners and the border, so a pixel-art frame keeps its chunky look at twice its size.
 - The picture is drawn with the painter into a 24 × 24 target texture once, in `on_enter()`. `compose()` draws into it, and `on_lost()` draws it again if the GPU loses it ([Pictures and textures](../concepts/drawing/pictures-and-textures.md)).
-- A picture from a file works the same: `neutrino::texture::from_image(neutrino::load_image(path), [path] { return neutrino::load_image(path); })`. The producer loads it again if the GPU loses it; without one, a device reset ends the application.
+- A picture from a file works the same: `neutrino::texture::from_image(neutrino::load_image(path), [path] { return neutrino::load_image(path); })`. The producer loads it again if the GPU loses it; without one, a device reset ends the application, unless it runs with `texture_loss_policy::cpu_images`, which keeps a copy of the picture.
 
 **The code.**
 
@@ -188,8 +218,10 @@ void draw_nine_slice(const neutrino::texture& t, neutrino::insets border, neutri
     const neutrino::dim s = t.size();
     const std::array <int, 4> sx{0, border.left, s.width - border.right, s.width};
     const std::array <int, 4> sy{0, border.top, s.height - border.bottom, s.height};
-    const std::array <int, 4> dx{dst.x, dst.x + border.left * scale, dst.x + dst.w - border.right * scale, dst.x + dst.w};
-    const std::array <int, 4> dy{dst.y, dst.y + border.top * scale, dst.y + dst.h - border.bottom * scale, dst.y + dst.h};
+    const std::array <int, 4> dx{dst.x, dst.x + border.left * scale, dst.x + dst.w - border.right * scale,
+                                 dst.x + dst.w};
+    const std::array <int, 4> dy{dst.y, dst.y + border.top * scale, dst.y + dst.h - border.bottom * scale,
+                                 dst.y + dst.h};
     for (std::size_t row = 0; row < 3; ++row) {
         for (std::size_t col = 0; col < 3; ++col) {
             const neutrino::rect src{sx[col], sy[row], sx[col + 1] - sx[col], sy[row + 1] - sy[row]};
@@ -211,7 +243,10 @@ class nine_slice_scene final : public neutrino::base_scene {
             }
         }
 
-        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+            }
         }
 
         void render() override {
@@ -225,10 +260,12 @@ class nine_slice_scene final : public neutrino::base_scene {
             const neutrino::rect big{24, 40, 144, 144};
             neutrino::draw_texture(*m_frame, big);
             for (const int at : {48, 96}) {
-                neutrino::draw_line_dashed(neutrino::point{big.x + at, big.y - 6}, neutrino::point{big.x + at, big.y + big.h + 5},
-                                           4, 3, neutrino::colors::white);
-                neutrino::draw_line_dashed(neutrino::point{big.x - 6, big.y + at}, neutrino::point{big.x + big.w + 5, big.y + at},
-                                           4, 3, neutrino::colors::white);
+                neutrino::draw_line_dashed(neutrino::point{big.x + at, big.y - 6},
+                                           neutrino::point{big.x + at, big.y + big.h + 5}, 4, 3,
+                                           neutrino::colors::white);
+                neutrino::draw_line_dashed(neutrino::point{big.x - 6, big.y + at},
+                                           neutrino::point{big.x + big.w + 5, big.y + at}, 4, 3,
+                                           neutrino::colors::white);
             }
             neutrino::draw_text(neutrino::point{big.x + big.w / 2, big.y + big.h + 12}, "24 x 24", m_font,
                                 {.align = neutrino::text_align::center});
@@ -241,7 +278,7 @@ class nine_slice_scene final : public neutrino::base_scene {
             neutrino::draw_text(neutrino::point{box.x + 20, box.y + 14}, hud, m_font,
                                 {.color = neutrino::color{250, 214, 120}});
 
-            // A wide box with wrapped text, a tall one, a thin one.
+            // A wide box with wrapped text, a tall one, two flat ones.
             const neutrino::rect text_box{212, 96, 404, 104};
             draw_nine_slice(*m_frame, border, text_box, 2);
             neutrino::draw_text(neutrino::rect{text_box.x + 20, text_box.y + 18, text_box.w - 40, text_box.h - 36},
@@ -257,6 +294,8 @@ class nine_slice_scene final : public neutrino::base_scene {
         std::optional <neutrino::texture> m_frame;
 };
 ```
+
+The full source is `tutorials/howto/panels_and_menus/nine_slice.cc`; `neutrino_howto 22` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -288,12 +327,14 @@ void draw_dialog(neutrino::rect r, neutrino::font_id font, std::string_view titl
     neutrino::draw_rect(r, neutrino::color{240, 190, 80});
     neutrino::draw_rect(neutrino::rect{r.x + 2, r.y + 2, r.w - 4, r.h - 4}, neutrino::color{170, 110, 40});
     neutrino::draw_text(neutrino::point{r.x + r.w / 2, r.y + 14}, title, font,
-                        {.color = neutrino::color{250, 214, 120}, .align = neutrino::text_align::center, .scale = 2.0f});
+                        {.color = neutrino::color{250, 214, 120}, .align = neutrino::text_align::center,
+                         .scale = 2.0f});
     neutrino::draw_text(neutrino::rect{r.x + 20, r.y + 56, r.w - 40, 80},
                         "Quit to the main menu? Your progress since the last save is lost.", font);
     const neutrino::rect ok{r.x + r.w / 2 - 40, r.y + r.h - 44, 80, 28};
     neutrino::draw_rect_fill(ok, neutrino::color{170, 110, 40});
-    neutrino::draw_text(neutrino::point{ok.x + ok.w / 2, ok.y + 6}, "OK", font, {.align = neutrino::text_align::center});
+    neutrino::draw_text(neutrino::point{ok.x + ok.w / 2, ok.y + 6}, "OK", font,
+                        {.align = neutrino::text_align::center});
 }
 
 class dialog_open_scene final : public neutrino::base_scene {
@@ -303,7 +344,11 @@ class dialog_open_scene final : public neutrino::base_scene {
         void open() { m_wanted = 1.0f; }
         void close() { m_wanted = 0.0f; }
 
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             // The demo: open at 0.5 s, close 2 s later, and again.
             m_time += dt.count();
             if (std::fmod(m_time, 4.0f) >= 0.5f && std::fmod(m_time, 4.0f) < 2.5f) {
@@ -318,7 +363,7 @@ class dialog_open_scene final : public neutrino::base_scene {
             // The layer way: the dialog's layer squashed about the dialog's middle.
             neutrino::layer_style& s = style_of(m_dialog);
             s.scale = neutrino::layer_scale{1.0f, m_open};
-            s.pivot = neutrino::point{right_box.x + right_box.w / 2, right_box.y + right_box.h / 2};
+            s.pivot = neutrino::render_delta{right_box.x + right_box.w / 2.0f, right_box.y + right_box.h / 2.0f};
         }
 
         void render() override {
@@ -360,7 +405,9 @@ class dialog_open_scene final : public neutrino::base_scene {
             }
         }
 
-        neutrino::layer_id m_dialog = declare_layer({.redraw = neutrino::redraw_mode::on_demand});
+        // Declared squashed flat: a frame drawn before the first fixed_update() shows it closed.
+        neutrino::layer_id m_dialog = declare_layer({.redraw = neutrino::redraw_mode::on_demand,
+                                                     .style = {.scale = neutrino::layer_scale{1.0f, 0.0f}}});
         neutrino::font m_font = neutrino::font::create(neutrino::bios_font::vga_8x16);
         float m_open = 0.0f;     // 0 closed, 1 open
         float m_wanted = 0.0f;
@@ -368,12 +415,15 @@ class dialog_open_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/panels_and_menus/dialog_open.cc`; `neutrino_howto 23` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `pivot` is measured from the top-left of the rectangle the layer is drawn onto, the screen here. Unset, it is that rectangle's centre: right for a dialog centred on the screen.
 - When the dialog's content changes, such as a button lighting up, `clear()` its layer and draw it again. An on-demand layer is drawn only when `needs_redraw` says it lost its picture, or when you choose.
 - Ignore clicks until the dialog is fully open. The scale changes only how the layer looks; the buttons are where they are drawn, which matches the picture only at scale 1.
 - A scale of 0 hides a layer, so the closed dialog shows nothing while its layer keeps its picture for the next opening.
+- The layer is declared with the closed style, `layer_scale{1.0f, 0.0f}`: a frame drawn before the first `fixed_update()` would otherwise show the dialog open.
 
 ---
 
@@ -387,11 +437,19 @@ class dialog_open_scene final : public neutrino::base_scene {
 
 - An accumulator in `fixed_update()` shows one more character every 0.03 s. After `.`, `!` or `?` it sends its clock below zero, which adds a 0.3 s beat.
 - `next_char` steps over a whole UTF-8 character, so the shown part never ends inside one.
-- When all is shown, a small arrow blinks: the game waits for a key to go on.
+- When all is shown, a small arrow blinks, and Space goes on to the next page of what is said.
 
 **The code.**
 
 ```cpp
+// What the old man says, a page at a time.
+constexpr std::array <std::string_view, 3> speech{
+    "The road north is not safe after dark! Take this lantern. The cave past the river "
+    "holds the first of the three keys; bring all three to the old tower.",
+    "The second key lies under the ice of the mountain lake. Cross before the thaw, and do "
+    "not trust the ferryman.",
+    "Nobody has seen the third key in a hundred years. Some say the tower keeps it itself."};
+
 // The index after the character at `i`; UTF-8 continuation bytes are 10xxxxxx.
 [[nodiscard]] std::size_t next_char(std::string_view s, std::size_t i) {
     ++i;
@@ -404,8 +462,7 @@ class dialog_open_scene final : public neutrino::base_scene {
 class typewriter_scene final : public neutrino::base_scene {
     public:
         typewriter_scene() {
-            say("The road north is not safe after dark! Take this lantern. The cave past the river "
-                "holds the first of the three keys; bring all three to the old tower.");
+            say(speech[m_said]);
         }
 
         // Breaks the whole text into lines once, so a word never jumps to the next line while
@@ -423,9 +480,18 @@ class typewriter_scene final : public neutrino::base_scene {
         }
 
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             m_time += dt.count();
             if (in.pressed(neutrino::key::space)) {
-                m_shown = m_page.size();   // the player hurries it
+                if (m_shown < m_page.size()) {
+                    m_shown = m_page.size();   // the player hurries it
+                } else {
+                    m_said = (m_said + 1) % speech.size();   // the player goes on
+                    say(speech[m_said]);
+                }
             }
             m_clock += dt.count();
             while (m_shown < m_page.size() && m_clock >= seconds_per_char) {
@@ -463,7 +529,8 @@ class typewriter_scene final : public neutrino::base_scene {
     private:
         void draw_backdrop() {
             neutrino::draw_rect_fill(neutrino::rect{0, 0, screen_w, screen_h}, neutrino::color{70, 110, 170});
-            neutrino::draw_rect_fill(neutrino::rect{0, 280, screen_w, screen_h - 280}, neutrino::color{60, 110, 60});
+            neutrino::draw_rect_fill(neutrino::rect{0, 280, screen_w, screen_h - 280},
+                                     neutrino::color{60, 110, 60});
             neutrino::fill_polygon(neutrino::ellipse(neutrino::render_pos{150.0f, 250.0f}, 260.0f, 110.0f),
                                    neutrino::color{70, 130, 70});
             neutrino::fill_polygon(neutrino::ellipse(neutrino::render_pos{520.0f, 270.0f}, 280.0f, 100.0f),
@@ -477,10 +544,13 @@ class typewriter_scene final : public neutrino::base_scene {
         neutrino::text_params m_params{.line_spacing = 6};
         std::string m_page;
         std::size_t m_shown = 0;   // bytes of m_page shown
+        std::size_t m_said = 0;    // which of the speech's pages m_page holds
         float m_clock = 0.0f;
         float m_time = 0.0f;
 };
 ```
+
+The full source is `tutorials/howto/panels_and_menus/typewriter.cc`; `neutrino_howto 24` opens it, and Escape goes back to the cards.
 
 **Notes.**
 
@@ -493,7 +563,7 @@ class typewriter_scene final : public neutrino::base_scene {
 
 ## Roll the credits
 
-![Two dark windows of credits. In the left one the lines are rising: DESIGN at the top half faded, TESTING at the bottom just appearing. In the right one the lines stand still: the first lines gone, Mira Holt almost gone and the rest bright.](/img/howto/panels-and-menus/credits.png)
+![Two dark windows of credits. In the left one the lines are rising: DESIGN at the top half faded, TESTING at the bottom just appearing. In the right one the lines stand still: DESIGN gone, Mira Holt almost gone, Tomas Brandt fading and the rest bright.](/img/howto/panels-and-menus/credits.png)
 
 **The problem.** End credits rise through a window, and lines should not pop in and out at its edges. Warlords' intro shows its credits standing still instead: each line fades in a little after the one above, and they fade out in the same order.
 
@@ -520,7 +590,11 @@ constexpr std::array <credit, 14> credits{{
 
 class credits_scene final : public neutrino::base_scene {
     public:
-        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot&) override {
+        void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             m_time += dt.count();
             m_scroll += 24.0f * dt.count();   // render pixels a second
             if (m_scroll > static_cast <float>(scroll_window.h + credits_height())) {
@@ -601,10 +675,12 @@ class credits_scene final : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/panels_and_menus/credits.cc`; `neutrino_howto 25` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - `draw_text` puts text on whole pixels: at 24 pixels a second a line moves one pixel every few frames, which reads as smooth for text this size.
-- To stop at the end instead of going round again, clamp `m_scroll` at the credits' height.
+- To stop at the end instead of going round again, clamp `m_scroll` at the credits' height plus half the window's: the last line then stops near the window's middle, clear of the fade.
 - A line's alpha multiplies its glyphs, so a faded line over a picture shows the picture through it.
 - With more credits than fit, the staggered way shows them a screenful at a time: start the next group when the last one has gone.
 
@@ -612,7 +688,7 @@ class credits_scene final : public neutrino::base_scene {
 
 ## Show a tooltip that stays on screen
 
-![An inventory of four rows of slots holding coins, radishes, berries, bombs and arrows. The pointer rests on a radish in the top-right slot; a wooden sign reading Radish, Restores 5 health hangs below the slot, pushed left to stay inside the screen, its tip still pointing up at the radish.](/img/howto/panels-and-menus/tooltip.png)
+![An inventory of four rows of slots holding coins, radishes, berries, bombs and arrows. The top-right slot, where the pointer rests, is lit and holds a radish; a wooden sign reading Radish, Restores 5 health hangs below the slot, pushed left to stay inside the screen, its tip still pointing up at the radish.](/img/howto/panels-and-menus/tooltip.png)
 
 **The problem.** Warlords shows a wooden signpost above the tile it describes; near the top of the map it goes below the tile, and it never leaves the map. An inventory's tooltip needs the same: above the slot, unless there is no room, and never off the screen.
 
@@ -640,7 +716,8 @@ constexpr std::array <item, 5> items{{
 }};
 
 [[nodiscard]] neutrino::image_atlas item_pictures() {
-    const neutrino::image sheet = neutrino::load_image("assets/arcade_platformer.png");
+    const neutrino::image sheet =
+        neutrino::load_image(neutrino::program_folder() / "assets" / "arcade_platformer.png");
     std::array <neutrino::rect, items.size()> cells;
     for (std::size_t i = 0; i < items.size(); ++i) {
         cells[i] = items[i].cell;
@@ -653,9 +730,13 @@ constexpr std::array <item, 5> items{{
                                    neutrino::texture_filter::nearest, item_pictures);
 }
 
-class tooltip_scene : public neutrino::base_scene {
+class tooltip_scene final : public neutrino::base_scene {
     public:
         void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             std::optional <std::size_t> under;
             for (std::size_t i = 0; i < slot_count; ++i) {
                 if (over(slot(i), in.pointer().render)) {
@@ -671,10 +752,12 @@ class tooltip_scene : public neutrino::base_scene {
             neutrino::draw_rect_fill(neutrino::rect{0, 0, screen_w, screen_h}, neutrino::color{40, 34, 30});
             for (std::size_t i = 0; i < slot_count; ++i) {
                 const neutrino::rect r = slot(i);
-                neutrino::draw_rect_fill(r, m_hovered == i ? neutrino::color{90, 76, 60} : neutrino::color{64, 54, 44});
+                const bool lit = m_hovered == i;
+                neutrino::draw_rect_fill(r, lit ? neutrino::color{90, 76, 60} : neutrino::color{64, 54, 44});
                 neutrino::draw_rect(r, neutrino::color{20, 16, 12});
                 if (const auto what = item_in(i)) {
-                    neutrino::draw_picture(neutrino::rect{r.x + 8, r.y + 8, r.w - 16, r.h - 16}, m_pictures.address(*what));
+                    neutrino::draw_picture(neutrino::rect{r.x + 8, r.y + 8, r.w - 16, r.h - 16},
+                                           m_pictures.address(*what));
                 }
             }
             if (m_hovered && m_hover_time >= 0.5f) {
@@ -745,6 +828,8 @@ class tooltip_scene : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/panels_and_menus/tooltip.cc`; `neutrino_howto 26` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - Above, then below, then clamped: the same steps place any popup, such as a context menu at the pointer or a speech bubble over a character. [HUD and text](./hud-and-text.md) clamps a name plate the same way.
@@ -763,7 +848,7 @@ class tooltip_scene : public neutrino::base_scene {
 **The idea.** An etched line is a dark line with a light one a pixel down and right of it, so it looks cut into the panel.
 
 - **Group box.** Draw the frame's top edge in two parts, ending before the title and starting after it, and put the title over the edge's line, half above it. The gap is made of no drawing at all, so it works over any background.
-- **Tabs.** Draw in three passes: the tabs not chosen, then the page's bevel, then the chosen tab. Drawn last and two pixels larger each way, the chosen tab covers the page's top edge beneath it, and so joins the page.
+- **Tabs.** Draw in three passes: the tabs not chosen, then the page's bevel, then the chosen tab. Drawn last, two pixels larger to the sides and below and three above, the chosen tab covers the page's top edge beneath it, and so joins the page.
 
 **The code.**
 
@@ -784,9 +869,13 @@ constexpr std::array <tab_page, 3> pages{{
     {"Spells", "Known", "Fireball\nTeleport\nHeal\nFog", "Mana", "38 of 50\n+4 a turn"},
 }};
 
-class group_box_tabs_scene : public neutrino::base_scene {
+class group_box_tabs_scene final : public neutrino::base_scene {
     public:
         void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
+            if (in.pressed(neutrino::key::escape)) {
+                neutrino::pop_scene();
+                return;
+            }
             if (in.pressed(neutrino::mouse_button::left)) {
                 for (std::size_t i = 0; i < pages.size(); ++i) {
                     if (over(tab_area(i), in.pointer().render)) {
@@ -814,7 +903,8 @@ class group_box_tabs_scene : public neutrino::base_scene {
 
             const tab_page& p = pages[m_selected];
             draw_group_box(neutrino::rect{page_area.x + 16, page_area.y + 20, 216, 150}, p.left_title, p.left_text);
-            draw_group_box(neutrino::rect{page_area.x + 248, page_area.y + 20, 224, 150}, p.right_title, p.right_text);
+            draw_group_box(neutrino::rect{page_area.x + 248, page_area.y + 20, 224, 150}, p.right_title,
+                           p.right_text);
         }
 
     private:
@@ -825,7 +915,8 @@ class group_box_tabs_scene : public neutrino::base_scene {
         }
 
         // A tab: a bevel on its top and sides, open at the bottom. The chosen one is two
-        // pixels larger each way and covers the page's top edge beneath it.
+        // pixels larger to the sides and below, three above, and covers the page's top edge
+        // beneath it.
         void draw_tab(neutrino::rect r, std::string_view label, bool chosen) {
             if (chosen) {
                 r = neutrino::rect{r.x - 2, r.y - 3, r.w + 4, r.h + 5};
@@ -871,6 +962,8 @@ class group_box_tabs_scene : public neutrino::base_scene {
 };
 ```
 
+The full source is `tutorials/howto/panels_and_menus/group_box_tabs.cc`; `neutrino_howto 27` opens it, and Escape goes back to the cards.
+
 **Notes.**
 
 - On a plain panel a group box can be a whole frame with the title drawn over a rectangle of the panel's colour. The two-part edge works over a picture too.
@@ -887,5 +980,5 @@ class group_box_tabs_scene : public neutrino::base_scene {
 - [Layers](../concepts/drawing/layers.md): on-demand layers and the style, `scale` and `pivot` included.
 - [Pictures and textures](../concepts/drawing/pictures-and-textures.md): target textures, `compose()` and `on_lost()`.
 - [HUD and text](./hud-and-text.md): bars, counters and text effects.
-- [Drawing tutorial, part 14](../tutorial/drawing/14-ui-panel.md): a Nuklear panel with real widgets.
+- [The UI](../concepts/ui.md) and [drawing tutorial, part 14](../tutorial/drawing/14-ui-panel.md): a Nuklear panel with real widgets.
 - [Drawing tutorial, part 11](../tutorial/drawing/11-pause-overlay.md): a pause overlay over a game that stops.

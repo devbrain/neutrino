@@ -222,7 +222,10 @@ The painter has no viewport and no renderer scale. A part of the screen is one o
   drawn in its own pixels and lands where its style's `destination` puts it; a target texture
   is drawn into a rectangle with `draw_texture()`. Either way the panel has its own origin and
   scale, and a pointer position maps into it as in
-  [render textures](#render-textures-add-another-space) below.
+  [render textures](#render-textures-add-another-space) below. For a world drawn into a layer
+  through a camera, the scene's `world_under(layer, p, camera)` gives the world point under `p`
+  in one call: it undoes the layer's style as the default compositor draws it, then the camera, and gives nothing where `p` is off
+  the layer.
 - **A camera.** A world drawn at `world_pos` goes through the scene's camera; see
   [coordinate spaces](./coordinate-spaces.md#5-world-to-render-space-the-camera).
 
@@ -264,6 +267,27 @@ First reject points outside the destination rectangle. This is useful for select
 location on a minimap, painting into an image preview, or interacting with a game view
 embedded in an editor.
 
+A scene layer whose world is drawn through a camera needs none of this arithmetic:
+`world_under()` undoes the layer's style as the default compositor draws it (its source, destination,
+flip, scale, rotation, pivot and offset), then the camera with the layer's own size:
+
+```cpp
+// A 160 × 180 view of the world, stretched onto the right half of a 640 × 360 screen.
+neutrino::layer_id m_right_view = declare_layer(
+    {.size = neutrino::dim{160, 180}, .style = {.destination = neutrino::render_rect{320, 0, 320, 360}}});
+
+void fixed_update(neutrino::sim_duration dt, const neutrino::input_snapshot& in) override {
+    if (in.pointer().on_screen && in.pressed(neutrino::mouse_button::left)) {
+        if (const auto picked = world_under(m_right_view, in.pointer().render, m_right_camera)) {
+            select_at(*picked);                  // the world point under the pointer
+        }                                        // nullopt: the click was off the view
+    }
+}
+```
+
+On a layer drawn as it is, `world_under()` gives what `to_world_coords(p, camera)` gives. Mesh
+effects are not undone.
+
 :::important[Window conversion does not pick a point inside a texture]
 
 `to_render_coords()` and `to_window_coords()` use the **window's view**, even while a
@@ -280,21 +304,23 @@ texture is bound. For a texture's own layout use `texture::size()`.
 See the [render texture tutorial](../tutorial/drawing/04-render-textures.md) for creation,
 composition, and drawing.
 
-### Simplex's canvas
+### Simplex's screen
 
 Starting a Simplex program with `SIMPLEX_MAIN(demo, 320, 200, "Demo", 3.0f)` creates a
-**320 × 200 drawing canvas** and requests an initial **960 × 600 point window**.
-The final drawable pixel count depends on the display. Presentation uses integer scaling.
+**320 × 200 screen**, which is also the logical size, and requests an initial **960 × 600 point
+window**. The final drawable pixel count depends on the display. Presentation uses integer
+scaling.
 
-The adapter samples input before binding its canvas, and `on_update(dt, input)` receives
-`pointer().render` in that canvas's coordinates. Resizing the window changes how the
-canvas is presented; it does not change the canvas dimensions. Simplex already handles
-its canvas presentation, so ordinary Simplex input needs no additional texture mapping.
+The screen is a CPU canvas ([Simplex: the screen](./simplex.md#the-screen)). Each frame Simplex
+shows it over the whole render area with the canvas's `present()`; no texture is bound, so the window's
+view is the only one, and `on_update(dt, input)` receives `pointer().render` in the screen's
+pixels. Resizing the window changes how the screen is presented; it does not change its
+dimensions. Ordinary Simplex input needs no additional mapping.
 
 ## Use case: respond to resizing
 
 In a scene, `on_resize(dim)` receives the **render-space size**, not the window size.
-The application hook `resize_scene(dim)` forwards changes to the active scene by default.
+The application hook `resize_scene(dim)` forwards changes to the active scene and the pinned scene by default.
 A custom application can query its initial `render_size()` in `ready()` and override
 `resize_scene()` to update its own layout; call the base hook if scene delivery is also needed.
 
@@ -318,8 +344,8 @@ makes. See [the window and the mouse pointer](./window-and-pointer.md).
 |---|---|---|
 | Place a HUD button | `render_size()` | Lay out and hit-test in the same render coordinates. |
 | Aim at the cursor or drag a handle | `input.pointer().render` | Check availability and content bounds. |
-| Select a world object | Render-space pointer | `to_world_coords(pointer, camera)`: the world point under it. |
-| Pick a minimap location | Render-space pointer | Undo the minimap destination transform, then its map projection. |
+| Select a world object | Render-space pointer | `to_world_coords(pointer, camera)`: the world point under it. For a world drawn into a layer with its own size or destination, `world_under(layer, pointer, camera)`. |
+| Pick a minimap location | Render-space pointer | Undo the minimap destination transform, then its map projection; for a minimap drawn into a layer through a camera, `world_under()` does both. |
 | Interact with a panel drawn into a layer or texture | Render-space pointer | Undo the panel's destination rectangle, then test its bounds. |
 | Anchor a window-relative UI element to a drawn point | `to_window_coords(render_pos)` | Supply the window points to the receiving API. |
 | Know the window's own size | `window_size()` | Window points; change it with `set_window_size()`. |

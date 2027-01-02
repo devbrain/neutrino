@@ -94,18 +94,19 @@ for (int y = y1; y <= y2; y++) {   // the five rows round the beam's row
 The tutorial keeps the five colours and draws them as one line five pixels wide:
 
 ```cpp
-[[nodiscard]] std::array<color, 5> beam_colours(float t) {
+[[nodiscard]] std::array <color, 5> beam_colours(float t) {
     const color outer{255, 0, 0, pulse(128, t)};
     const color inner{255, 0, 0, pulse(200, t)};
     const color core{255, 0, 0, 255};
     return {outer, inner, core, inner, outer};
 }
 
+/// One laser, one call: a line five pixels wide whose width_gradient is the five colours.
 void draw_beam(const laser& l, float t) {
     const auto colours = beam_colours(t);
     neutrino::line_params p;
     p.width = 5.0f;
-    p.width_gradient = each_twice(colours);   // outer, outer, inner, inner, core, core, ...
+    p.width_gradient = each_twice(colours);
     neutrino::draw_line(l.from, l.to, p);
 }
 ```
@@ -126,7 +127,7 @@ void draw_beam_brix_way(const laser& l, float t) {
         const int dx = vertical ? k - 2 : 0;
         const int dy = vertical ? 0 : k - 2;
         neutrino::draw_line(point{l.from.x + dx, l.from.y + dy}, point{l.to.x + dx, l.to.y + dy},
-                            colours[static_cast<std::size_t>(k)]);
+                            colours[static_cast <std::size_t>(k)]);
     }
 }
 ```
@@ -135,9 +136,9 @@ A diagonal laser drawn that way is a stack of five lines, five pixels tall but o
 
 ```cpp
 constexpr std::array lasers{
-    laser{tile_centre(0, 2), tile_centre(7, 2), 1.1f, 0.0f},   // along a row
-    laser{tile_centre(5, 0), tile_centre(5, 7), 1.4f, 0.3f},   // down a column
-    laser{tile_centre(0, 7), tile_centre(7, 0), 0.9f, 0.6f},   // across the diagonal
+    laser{tile_centre(0, 2), tile_centre(7, 2), 1.1f, 0.0f}, // along a row
+    laser{tile_centre(5, 0), tile_centre(5, 7), 1.4f, 0.3f}, // down a column
+    laser{tile_centre(0, 7), tile_centre(7, 0), 0.9f, 0.6f}, // across the diagonal
 };
 ```
 
@@ -149,7 +150,7 @@ brix drew three one-pixel rectangles round the tile: one a pixel outside it, the
 
 ```cpp
 void draw_cursor(const rect& r, color base, float t) {
-    const auto colours = cursor_colours(base, t);   // outer, middle, inner
+    const auto colours = cursor_colours(base, t);
     neutrino::line_params p;
     p.width = 3.0f;
     p.width_gradient = each_twice(colours);
@@ -166,16 +167,16 @@ Each gem is a list of corners. `ring()` makes regular polygons and stars, altern
 ```cpp
 [[nodiscard]] shape ring(render_pos c, int n, float r_even, float r_odd) {
     shape out;
-    out.reserve(static_cast<std::size_t>(n));
+    out.reserve(static_cast <std::size_t>(n));
     for (int i = 0; i < n; ++i) {
-        const float angle = 6.28318531f * static_cast<float>(i) / static_cast<float>(n) - 1.57079633f;
+        const float angle = 6.28318531f * static_cast <float>(i) / static_cast <float>(n) - 1.57079633f;
         const float r = i % 2 == 0 ? r_even : r_odd;
         out.push_back({c.x + r * std::cos(angle), c.y + r * std::sin(angle)});
     }
     return out;
 }
 
-// in gem_shape(g, c, tolerance):
+// ... in gem_shape(g, c, tolerance):
 case gem::sapphire:
     return ring(c, 6, 13.0f, 13.0f);
 case gem::topaz:
@@ -190,7 +191,7 @@ The sapphire is a hexagon, convex, so it is filled as a fan; the topaz is a star
 ```cpp
 void draw_gem(gem g, render_pos c, float tolerance) {
     const shape body = gem_shape(g, c, tolerance);
-    const gem_look& look = looks[static_cast<std::size_t>(g)];
+    const gem_look& look = looks[static_cast <std::size_t>(g)];
     neutrino::fill_polygon(scaled(body, c, 1.0f, {2.0f, 2.0f}), color{0, 0, 0, 110});
     neutrino::fill_polygon(body, look.body);
     neutrino::fill_polygon(scaled(body, c, 0.4f, {-3.0f, -3.0f}), look.shine);
@@ -203,7 +204,7 @@ The gems are centred where the lasers run. A line's point names a pixel, and a f
 
 ```cpp
 [[nodiscard]] render_pos centre_of(point p) {
-    return {static_cast<float>(p.x) + 0.5f, static_cast<float>(p.y) + 0.5f};
+    return {static_cast <float>(p.x) + 0.5f, static_cast <float>(p.y) + 0.5f};
 }
 ```
 
@@ -214,14 +215,15 @@ The lasers' emitters are two filled ellipses each, a dark disc with a red core, 
 The panel on the right draws `cubic_bezier()`'s points as one wide line. A `width_gradient` fades it at its edges and a `length_gradient` colours it from blue to gold, and the two multiply. Its ends and corners are round:
 
 ```cpp
-const std::vector<render_pos> curve = neutrino::cubic_bezier(p0, c0, c1, p1, tolerance());
-
+const std::vector <render_pos> curve = neutrino::cubic_bezier(p0, c0, c1, p1, tolerance());
+// ... the control polygon ...
 neutrino::line_params beam;
 beam.width = 9.0f;
 beam.ends = neutrino::line_end::round;
 beam.corners = neutrino::line_corner::round;
 beam.width_gradient = {color{255, 255, 255, 40}, color{255, 255, 255, 255}, color{255, 255, 255, 40}};
-beam.length_gradient = {neutrino::colors::deep_sky_blue, neutrino::colors::orchid, neutrino::colors::gold};
+beam.length_gradient = {neutrino::colors::deep_sky_blue, neutrino::colors::orchid,
+                        neutrino::colors::gold};
 neutrino::draw_polyline(curve, beam);
 ```
 
@@ -233,7 +235,7 @@ The control polygon is dashed. The pattern is the scene's `line_style`, which ap
     neutrino::set_line_style(neutrino::line_style::dashed(4.0f, 4.0f));
     neutrino::line_params guide;
     guide.width_gradient = {text_dim};
-    neutrino::draw_polyline(std::span<const render_pos>(m_bezier), guide);
+    neutrino::draw_polyline(std::span <const render_pos>(m_bezier), guide);
 }
 ```
 
@@ -253,6 +255,7 @@ What one call does:
 - **The software renderer's rectangle shortcut.** SDL's software renderer takes two triangles in a row that share two corners and form a one-colour rectangle for a rectangle. It fills that rectangle with blending forced on, whatever the painter's blend mode. The painter never lets two triangles in a row share two corners, so a line under `blend_mode::add` stays additive.
 - **Curves** come from euler's geometry module (`euler/geometry/flatten.hh`). The points lie on the curve, and their number follows from a bound on how sharply it bends, so the tolerance holds along every piece. A curve is cut into at most 65 536 pieces, so a huge one comes out coarser rather than unbounded. An ellipse is always a simple polygon: one too thin to keep three points (a radius of zero, say, at the end of a squash animation) comes back as its long axis, two points, which fill nothing.
 - **Fills.** `fill_polygon` drops repeated points and draws nothing for fewer than three, or all on one line. A convex polygon goes straight to a fan. Any other is checked for crossing edges (O(n²) in the corners) and cut by euler's ear clipping (`euler/geometry/polygon.hh`). The triangles have no *T-junctions*, where a corner lies on another triangle's edge, because rounding could open those into one-pixel cracks. Under `pixel_snap::logical` only the triangles' corners are rounded, after the cut, so rounding can never make a valid polygon fail.
+- **In the world.** This part draws in render positions, but `draw_line`, `draw_polyline` and `draw_rect` with `line_params`, and `fill_polygon`, also take `world_pos` points (`draw_rect` a `world_bounds`) and go through the scene's [camera](../../concepts/drawing/camera.md). A line runs through the centres of the world pixels it joins, and its flat ends reach the outer edges of the end pixels. Its width and the line style's lengths are in world pixels, times the zoom and at least one render pixel. A polygon's corners land where the camera puts them. A world form throws when no camera is set. The curve functions take and return render positions only.
 
 :::note[The software renderer]
 SDL's software renderer cuts every vertex to whole pixels before it draws. The laser's ten gradient stops sit at 0, 0.56, 1.11 … px across the line. On a GPU renderer each pixel centre falls between two equal stops, and the laser matches brix's five lines exactly. On the software renderer the stops land on whole pixels, and each pixel blends two neighbouring colours. You get the software renderer headless, or when SDL is told to use it (`SDL_RENDER_DRIVER=software`).
@@ -290,4 +293,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - Curve functions return points within a tolerance; draw them with `draw_polyline` or fill them with `fill_polygon`.
 - `fill_polygon` fills any simple polygon, convex or not, in either winding.
 
-Back to the **[Drawing Tutorial overview](./index.md)**, or on to the **[Shapes and lines](../../concepts/drawing/shapes-and-lines.md)** concept page for the full reference.
+Back to the **[Drawing Tutorial overview](./index.md)**, on to **[Part 14: A UI Panel](./14-ui-panel.md)**, or to the **[Shapes and lines](../../concepts/drawing/shapes-and-lines.md)** concept page for the full reference.

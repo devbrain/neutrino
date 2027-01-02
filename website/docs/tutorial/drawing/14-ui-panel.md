@@ -130,13 +130,13 @@ explorer_panel m_panel;
 
 `art` builds the terrain and flag pictures and registers them as one atlas, with a function that builds them again: its producer, which rebuilds the atlas after a device reset.
 
-The world layer has the world's size, 1024 × 768. It is drawn when the scene starts and again when a mark is added. A layer with a size of its own is stretched over the screen unless its style says otherwise. Here its style's `source` picks the part in view, in the layer's pixels, and its `destination` the map's place on the screen:
+The world layer has the world's size, 1024 × 768. It is drawn when the scene starts and again when a mark is added. A layer with a size of its own is stretched over the screen unless its style says otherwise. Here its style's `source`, a `rect`, picks the part in view, in the layer's pixels, and its `destination`, a `render_rect` of floats in render units, the map's place on the screen:
 
 ```cpp
 neutrino::layer_style& world = style_of(m_world);
 const point origin = m_state.view_origin();
 world.source = rect{origin.x, origin.y, map_view_width, map_view_height};
-world.destination = rect{0, 0, map_view_width, map_view_height};
+world.destination = neutrino::render_rect{0, 0, map_view_width, map_view_height};
 ```
 
 `view_origin()` is the camera rounded once. The map, the minimap's rectangle, the marks and the clicks all read it, so they agree on which world pixel is at the view's corner.
@@ -150,7 +150,7 @@ void build(neutrino::ui_frame& ui) override {
     nkx_ui_window(ui, "Explorer", m_window,
                   {.title = "Explorer", .buttons = nkx::ui::caption_buttons::none, .movable = false}) {
         const nkx::context_ref ctx = ui;
-        ...
+        // ...
     }
 }
 ```
@@ -219,7 +219,7 @@ void marks_list(nkx::context_ref ctx) {
     const nkx::style_override spacing(style.window.spacing, nkx::point{4, 2});
     nkx_row(ctx, nkx::remaining_height(ctx), 1) {
         nkx_group(ctx, "marks", nkx::group_flags::border) {
-            ...
+            // ...
         }
     }
 }
@@ -356,4 +356,4 @@ The drawing tutorials run in one program, the launcher ([Running the parts](./in
 - Atlas pictures, layers and fonts pass straight to lib_nuklearpp's calls.
 - What a UI takes never reaches the scene: not its events, not its snapshot. A text field's keys never fire global actions.
 
-Back to the **[Drawing Tutorial overview](./index.md)**.
+Back to the **[Drawing Tutorial overview](./index.md)**, or on to **[Part 15: Meshes and Effects](./15-meshes-and-effects.md)**.

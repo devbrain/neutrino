@@ -35,7 +35,7 @@ Paint programs and game engines answer all four the same way. A **layer** is a p
        layers (textures)                          the scene's picture
 
     3  [ HUD            ] ---.
-    2  [ world, 320x180 ] ---+---> compositor ---> [ canvas ] ---> window
+    2  [ world, 320x180 ] ---+---> compositor ---> [ scene canvas ] ---> window
     1  [ scenery        ] ---'
 ```
 
@@ -139,7 +139,7 @@ if (speed != m_shown_speed || neutrino::needs_redraw(m_hud)) {
 }
 ```
 
-An on-demand layer keeps everything drawn into it, so `clear()` empties it to transparent before the new text goes in. Without it, each new speed would be drawn over the old ones.
+An on-demand layer keeps everything drawn into it, so `clear()` empties it to transparent before the new text goes in. Without it, each new speed would be drawn over the old ones. `clear()` clears whatever the draws land on at the call, here the layer pushed; `clear(color)` fills it with a colour instead, every pixel taking the colour and its alpha, with no blending.
 
 `draw_text` draws each letter as a quad from the font's atlas. The font is the 8 × 8 BIOS font, held by the scene, so it is registered while the scene lives:
 
@@ -206,7 +206,7 @@ Things to try in the source:
 
 - `declare_layer(settings)` in the scene's constructor adds a layer above the ones before it. The declaration order is the order on screen; called from member initialisers, that is the order the `layer_id` members are declared in.
 - `WITH_LAYER(id) { ... }` draws into a layer; `push_layer` / `pop_layer` and `scoped_layer` do the same.
-- An `every_frame` layer is cleared at its first push each frame. An `on_demand` layer keeps its picture; draw it when `needs_redraw(id)` says so, and empty it with `clear()` before drawing it again.
+- An `every_frame` layer is cleared at its first push each frame. An `on_demand` layer keeps its picture; draw it when `needs_redraw(id)` says so, and empty it with `clear()`, or fill it with `clear(color)`, before drawing it again.
 - A layer with a `size` of its own is drawn into in its own pixels and stretched over the render area when it is combined.
 - After `render()`, the default compositor combines the layers in declaration order.
 

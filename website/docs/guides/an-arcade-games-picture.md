@@ -97,7 +97,7 @@ play_scene()
 Three layers share the playfield's style, so a helper sets it on each, from `fixed_update()`:
 
 ```cpp
-void play_scene::style_playfield(neutrino::color tint, neutrino::point shake) {
+void play_scene::style_playfield(neutrino::color tint, neutrino::render_delta shake) {
     for (const neutrino::layer_id id : {m_backdrop, m_bricks, m_play}) {
         style_of(id).tint = tint;
         style_of(id).offset = shake;
@@ -163,16 +163,17 @@ A layer not drawn into in a frame is not combined, so the light layer costs noth
 The shake moves the playfield's layers, not the things on them:
 
 ```cpp
-neutrino::point play_scene::shake_offset() {
+neutrino::render_delta play_scene::shake_offset() {
     if (m_shake_for <= 0.0f) {
         return {};
     }
     const int reach = static_cast <int>(std::ceil(4.0f * m_shake_for / 0.3f));   // 4 px, dying away
-    return {neutrino::random::between(-reach, reach), neutrino::random::between(-reach, reach)};
+    return {static_cast <float>(neutrino::random::between(-reach, reach)),
+            static_cast <float>(neutrino::random::between(-reach, reach))};
 }
 ```
 
-The HUD and the light stay still. A shaken layer uncovers a strip a few pixels wide at the screen's edge, where the base layer shows through; fill the base layer with the walls' colour at the start of `render()` (`neutrino::draw_rect_fill(neutrino::rect{0, 0, 320, 200}, wall_colour)`, with no layer pushed), and the edge looks steady.
+A layer's offset is a `render_delta`, in floats, so a layer can move by a fraction of a render unit; the shake jumps by whole units, as pixel art moves. The HUD and the light stay still. A shaken layer uncovers a strip a few pixels wide at the screen's edge, where the base layer shows through; fill the base layer with the walls' colour at the start of `render()` (`neutrino::draw_rect_fill(neutrino::rect{0, 0, 320, 200}, wall_colour)`, with no layer pushed), and the edge looks steady.
 
 ### The level intro
 

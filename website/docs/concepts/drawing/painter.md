@@ -51,7 +51,7 @@ Draw what the player sees in `render()`, and only change things elsewhere. `rend
 
 Every draw call goes to the **current target**:
 
-1. A texture bound with `WITH_TARGET(tex)`, `tex.bind()` or `tex.compose(...)`, if one is.
+1. A texture bound with `WITH_TARGET(tex)`, `tex.bind()` or `tex.compose(...)`, or a canvas bound with `WITH_TARGET(canvas)` or `canvas.bind()`, if one is: the one bound last.
 2. Otherwise the layer pushed last with `WITH_LAYER(id)`, `push_layer(id)` or `scoped_layer(id)`.
 3. Otherwise, in a scene that declared layers, its **base layer**.
 4. Otherwise, in a scene without layers, the scene's picture.
@@ -69,13 +69,22 @@ void render() override {
 }
 ```
 
-Bindings nest and end in reverse order. Inside a texture, coordinates are the texture's own pixels: `(0, 0)` is its top-left. Inside a layer that mirrors the screen they are render units, as on the screen; inside a layer with a size of its own they are its own pixels ([Layers](./layers.md#a-resolution-of-its-own)).
+Bindings nest and end in reverse order. Inside a texture or a canvas, coordinates are its own pixels: `(0, 0)` is its top-left. Inside a layer that mirrors the screen they are render units, as on the screen; inside a layer with a size of its own they are its own pixels ([Layers](./layers.md#a-resolution-of-its-own)).
+
+**A canvas** is a picture of pixels on the CPU ([The canvas and palettes](./canvas.md)). Bound as the target, it takes the painter's shapes, lines and fills, drawn on its pixels under the painter state — the colour, blend, line style and clip — and the pixel snap. On an indexed canvas a colour becomes the nearest palette entry. What only a GPU target takes throws there: pictures, sprites, textures, text, `draw_geometry`, meshes, layers, and lines whose colour changes across or along them. `present()` then shows the canvas on the GPU target.
+
+```cpp
+WITH_TARGET(m_screen, neutrino::colors::black) {      // an rgba_canvas, cleared to black
+    neutrino::draw_circle_fill(80, 50, 20, neutrino::colors::gold);
+}
+m_screen.present();                                   // stretched over the whole render area
+```
 
 ---
 
 ## Coordinates
 
-Draw calls take positions in **render units**: the logical canvas the application asked for — `640 × 360`, say — whatever the window's size and pixel density. The engine maps render units to the window's pixels, with letterbox bars if the aspect differs ([Coordinate spaces](../coordinate-spaces.md)).
+Draw calls take positions in **render units**: the logical size the application asked for — `640 × 360`, say — whatever the window's size and pixel density. The engine maps render units to the window's pixels, with letterbox bars if the aspect differs ([Coordinate spaces](../coordinate-spaces.md)).
 
 Each draw takes three kinds of position:
 
@@ -88,7 +97,7 @@ Each draw takes three kinds of position:
 - **Fractions are kept.** SDL draws in floats, so a `render_pos` of `10.5` under a 3× window lands between physical pixels, and slow motion is smooth. The integer overloads forward to the float ones.
 - **Spell the float types out.** A braced `{x, y}` picks the integer overload, so `draw_point({1, 2})` stays unambiguous: write `render_pos{x, y}` for fractions.
 - **Pixel art can snap.** `application_config::snap = pixel_snap::logical`, or `set_pixel_snap(pixel_snap::logical)` at any time, rounds positions, edges and sprite extents to whole logical pixels, so a sprite moving slowly does not show uneven pixel widths. `pixel_snap::off`, the default, keeps fractions.
-- **Circles are whole pixels.** The circle rasterizer works in integers, so `draw_circle` and `draw_circle_fill` round their centre and radius whatever the snap. For a smooth circle, fill an [`ellipse`](./shapes-and-lines.md#curves) with `fill_polygon`.
+- **Circles and triangles are whole pixels.** Their rasterizers work in integers, so `draw_circle` and `draw_circle_fill` round their centre and radius, and `draw_triangle` and `draw_triangle_fill` their corners, whatever the snap. For a smooth circle, fill an [`ellipse`](./shapes-and-lines.md#curves) with `fill_polygon`; for a triangle at fractions, fill its three corners with `fill_polygon`.
 - **The type picks the camera.** A draw at a `world_pos` goes through the camera; a draw at a `point` or a `render_pos` does not. The world and a HUD can share a layer and a camera without any switch.
 
 `render_size()` gives the render size: the logical size under a logical presentation, otherwise the window's pixel size.
@@ -160,7 +169,7 @@ void draw_panel(neutrino::rect area) {
 }
 ```
 
-The clip belongs to the painter, not to a target: it applies to whichever layer or texture is bound, in that target's coordinates. A clip set on the raw renderer by a UI backend is kept while the painter has none.
+The clip belongs to the painter, not to a target: it applies to whichever layer, texture or canvas is bound, in that target's coordinates. A clip set on the raw renderer by a UI backend is kept while the painter has none.
 
 ### The line style
 
@@ -174,6 +183,13 @@ neutrino::set_line_style(neutrino::line_style::solid());                // solid
 ```
 
 The lengths are in render pixels along the line, from its first point. A length the pattern uses that is not finite or is under one pixel throws, so every pattern ends. `draw_line_dashed` and `draw_line_dotted` dash one line without touching the style.
+
+`line_style::offset`, the last argument of `dashed(dash, gap, offset)` and `dotted(spacing, offset)`, is how far into its pattern a line starts: with an offset of 3, a dashed line starts 3 pixels into its first dash. Raising it moves the dashes or dots toward the line's start, lowering it toward its end, so changing it every frame makes marching ants. Any finite value is taken, negative too, modulo the pattern's period (dash and gap, or the spacing); one that is not finite throws.
+
+```cpp
+neutrino::set_line_style(neutrino::line_style::dashed(4, 4, m_ants));   // m_ants grows in fixed_update()
+neutrino::draw_rect(m_selection, neutrino::line_params{});              // a dashed border that crawls
+```
 
 ---
 
@@ -219,7 +235,7 @@ The painter tells two kinds of trouble apart:
 
 | Family | Header | Draws | Page |
 |---|---|---|---|
-| Primitives | `painter/primitives.hh` | points, lines (plain, anti-aliased, thick, dashed, dotted), rectangles, circles, arrows, crosses | [Shapes and lines](./shapes-and-lines.md) |
+| Primitives | `painter/primitives.hh` | points, lines (plain, anti-aliased, thick, dashed, dotted), rectangles, circles, triangles, arrows, crosses | [Shapes and lines](./shapes-and-lines.md) |
 | Wide lines | `painter/draw_lines.hh` | lines and polylines of any width, with gradients, ends and corners; filled polygons | [Shapes and lines](./shapes-and-lines.md#wide-lines) |
 | Curves | `painter/draw_curves.hh` | points along Béziers, splines, arcs and ellipses, for lines and fills | [Shapes and lines](./shapes-and-lines.md#curves) |
 | Triangles | `painter/draw_geometry.hh` | triangles with a colour per corner, plain or textured | [Shapes and lines](./shapes-and-lines.md#triangles) |
@@ -227,7 +243,8 @@ The painter tells two kinds of trouble apart:
 | Sprites | `sprite/draw_sprite.hh` | a sprite's frame, or an instance's current frame | [Sprites](../sprites.md) |
 | Textures | `painter/draw_texture.hh` | a texture stretched, cropped, flipped, turned, or mapped onto four corners | [Pictures and textures](./pictures-and-textures.md#textures) |
 | Meshes | `painter/draw_mesh.hh` | a picture or texture through a grid that effects bend | [Meshes and effects](./meshes-and-effects.md) |
-| Text | `text/draw_text.hh` | text from a font, at a point or wrapped in a box | [Text](./text.md) |
+| Text | `text/draw_text.hh` | text from a font, at a point, at a world position or wrapped in a box | [Text](./text.md) |
+| Canvases | `canvas/canvas.hh` | a canvas's CPU pixels, shown with `present()` over the target or a rectangle | [The canvas and palettes](./canvas.md) |
 
 ---
 

@@ -116,7 +116,7 @@ one with layers is combined onto its picture, which is copied into the window on
 | `on_exit` | The scene is being removed |
 | `on_pause` | The scene stopped being updated: a scene above it with `pauses_below` was pushed, replaced in or pinned, or a [transition](#through-a-transition) holds it. A scene that enters under one, or through a transition, gets it right after `on_enter`; one a pop uncovers through a transition gets it then, unless it is paused already |
 | `on_resume` | The scene is updated again: no scene above it has `pauses_below` any more, and no transition holds it |
-| `on_resize` | The scene becomes active, and whenever the render space changes |
+| `on_resize` | The scene becomes the top scene; and, while it is the top or the pinned scene, whenever the render space changes |
 
 ### Pause and resume are for mode changes, not overlays
 
@@ -132,7 +132,8 @@ in flight. An overlay is not a mode change; the scene below never stopped runnin
 
 You do not need to poll the render size. A scene is told its size when it becomes active and again
 whenever the render space changes, so laying out in `on_resize` and caching the result is the
-intended pattern.
+intended pattern. A scene under the top one, even one still drawn under an overlay, is not told
+of a change: it gets the size when it is the top again. The pinned scene is told every time.
 
 ## Transitions
 
@@ -173,12 +174,18 @@ neutrino::push_scene(std::make_unique<map_scene>(),
 ```
 
 - **The old picture is the window's last frame** before the change, the pinned scene excepted:
-  at the change the visible scenes are drawn again, as `screenshot()` draws them, and the
+  at the change the visible scenes are drawn again into a texture of the window's size, and the
   window's pixels in the render area are kept, on the window's pixel grid, so the picture
   lands where it was on every renderer. Where the render area reaches past the window (an
   overscan, an integer scale on a smaller window), the picture holds nothing, and a slide or
   a melt that moves that part into view shows the new scene there. It is freed when the
   transition ends.
+- **A translucent clear shows darker in the old picture.** The texture the scenes are drawn
+  again into is premultiplied, as every target is, while the window holds colour as it is
+  drawn. A bottom scene that clears to a translucent colour is stored there times its alpha,
+  so wherever that clear shows, the transition's first frame is darker than the window was.
+  `screenshot()` shows it as the window does. This is a known limit; an opaque clear avoids
+  it.
 - **The change is made at once.** A replaced or popped scene gets `on_exit` as without a
   transition; only its picture stays. The new scene — pushed, replacing, or uncovered by a
   pop — is drawn every frame under the transition, but **held**: no `fixed_update()` and no
@@ -272,8 +279,8 @@ See [Input](./input.md) for the hook boundaries and substep delivery rules.
   out, the engine keeps drawing whatever scene is underneath — and without `pauses_below`, keeps
   updating it — burning CPU/GPU cycles.
 - **Polling window dimensions in `render()`:** Laying out your HUD or UI every frame is wasteful. Override
-  `on_resize(neutrino::dim size)` instead, which fires whenever the scene becomes active and whenever the render
-  canvas dimensions change.
+  `on_resize(neutrino::dim size)` instead, which fires whenever the scene becomes active and, while it is the
+  top or the pinned scene, whenever the render size changes.
 
 ## Next
 

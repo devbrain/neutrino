@@ -85,8 +85,14 @@ void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) ov
 
 - It costs one extra drawing of the scenes, only when called.
 - It relies on `render()` not changing the game: it renders every scene once more.
-- `texture::from_image(neutrino::screenshot(), producer)` makes a texture of it: a save slot's thumbnail, a frozen frame to shatter. Give it a producer that can make the image again — for a save slot, one that loads the picture saved with the game — or a GPU reset loses it, which ends the application (see [When the GPU loses textures](./pictures-and-textures.md#when-the-gpu-loses-textures)).
+- `texture::from_image(neutrino::screenshot(), producer)` makes a texture of it: a save slot's thumbnail, a frozen frame to shatter. Give it a producer that can make the image again — for a save slot, one that loads the picture saved with the game. Under the default `texture_loss_policy::producers`, a texture made without one is lost at a GPU reset, which ends the application; under `cpu_images` the engine keeps a copy of the image and restores the texture from it (see [When the GPU loses textures](./pictures-and-textures.md#when-the-gpu-loses-textures)).
 - Calling it in `render()`, in a compositor or with a texture bound fails: frames do not nest.
+- To keep the screenshot in memory, let the producer return a copy of it. An `image` is move-only; `copy_image` (`<neutrino/video/image/image.hh>`) makes an independent one, with the same size, format, pixels and palette:
+
+```cpp
+auto shot = std::make_shared <neutrino::image>(neutrino::screenshot());
+m_frozen = neutrino::texture::from_image(*shot, [shot] { return neutrino::copy_image(*shot); });
+```
 
 ---
 
@@ -189,6 +195,7 @@ neutrino::replace_scene(std::make_unique <level_scene>(), blinds{});
 - **A transition that throws ends the application**, like a scene.
 - **If the GPU resets during a transition**, the old picture is lost; the transition ends at the next fixed step and is not drawn meanwhile.
 - **The old picture covers the render area only.** Where the render area reaches past the window (an overscan, an integer scale on a small window), it holds nothing: a slide or a melt that moves that part into view shows the new scene there.
+- **A translucent clear shows darker in the old picture.** The scenes are drawn again for it into a target texture, which holds colour premultiplied as every target texture does, while the window holds colour as it is drawn. Where a bottom scene's translucent clear shows, the old picture holds it times its alpha, so the transition's first frame is darker there than the window was. An opaque clear shows as on the window; `screenshot()` shows the window as it is.
 
 [Drawing tutorial, part 16](../../tutorial/drawing/16-layer-effects-and-transitions.md) switches between two scenes through each built-in transition.
 
