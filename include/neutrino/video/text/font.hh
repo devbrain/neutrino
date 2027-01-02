@@ -147,6 +147,186 @@ namespace neutrino {
     };
 
     /**
+     * @brief The 34 fonts of Jou-Nan Chen's VGA and SuperVGA programs for DOS (1994), named by
+     *        style and size, in Code Page 437.
+     *
+     * A # in a file name marks a proportional font. The four fonts of the digits and the capitals,
+     * and 1616CHN, get a space as wide as the font. 1616CHN's 45 Chinese characters, Chen's name
+     * 陳洲男 among them, take the codes 97 to 141 his font viewer gave them. Chen's notes ask that
+     * his copyright be written where his data is used: "Copyright (C) 1994 by Jou-Nan Chen".
+     */
+    enum class chen_font {
+        small_6x6,      ///< 0606.FNT: fixed, codes 32 to 127
+        small_6x8,      ///< 0608.FNT: fixed, codes 32 to 127
+        art_8x8,        ///< 0808ART.FNT: fixed, codes 32 to 127
+        computer_8x8,   ///< 0808COM.FNT: fixed, codes 32 to 127
+        old_8x8,        ///< 0808OLD.FNT: fixed, codes 32 to 127
+        thin_8x8,       ///< 0808ONE#.FNT: proportional, one-pixel strokes, codes 32 to 127
+        simple_8x8,     ///< 0808SIM#.FNT: proportional, codes 32 to 127
+        space_8x8,      ///< 0808SPC.FNT: fixed, codes 32 to 127
+        space2_8x8,     ///< 0808SPC2.FNT: fixed, codes 32 to 127
+        thin_8x12,      ///< 0812ONE.FNT: fixed, one-pixel strokes, codes 32 to 127
+        thin_8x14,      ///< 0814ONE.FNT: fixed, one-pixel strokes, codes 32 to 127
+        system_9x12,    ///< 0912SYS.FNT: fixed, Code Page 437's 256 codes
+        computer_9x16,  ///< 0916COM.FNT: fixed, codes 32 to 127
+        courier_9x16,   ///< 0916COUR.FNT: fixed, codes 32 to 127
+        old_9x16,       ///< 0916OLD.FNT: fixed, codes 32 to 127
+        roman_9x16,     ///< 0916ROM.FNT: fixed, Code Page 437's 256 codes
+        system_9x16,    ///< 0916SYS.FNT: fixed, Code Page 437's 256 codes
+        simple_12x12,   ///< 1212SIM#.FNT: proportional, codes 32 to 127
+        roman_12x16,    ///< 1216ROM#.FNT: proportional, codes 32 to 127
+        bold_16x16,     ///< 1616BLD#.FNT: proportional, codes 32 to 127
+        chinese_16x16,  ///< 1616CHN.FNT: fixed, 45 Chinese characters on codes 97 to 141, and a space
+        computer_16x16, ///< 1616COM.FNT: fixed, codes 32 to 127
+        cut_16x16,      ///< 1616CUT.FNT: fixed, codes 32 to 127
+        gothic_16x16,   ///< 1616GTH#.FNT: proportional, codes 32 to 127
+        hand_16x16,     ///< 1616HND.FNT: fixed, codes 32 to 127
+        lcd_16x16,      ///< 1616LCD.FNT: fixed, the digits, the capitals and a space
+        old_16x16,      ///< 1616OLD.FNT: fixed, codes 32 to 127
+        roman_16x16,    ///< 1616ROM#.FNT: proportional, codes 32 to 127
+        simple_16x16,   ///< 1616SIM#.FNT: proportional, codes 32 to 127
+        space_16x16,    ///< 1616SPC.FNT: fixed, codes 32 to 127
+        space2_16x16,   ///< 1616SPC2.FNT: fixed, codes 32 to 127
+        bold_24x24,     ///< 2424BLD.FNT: fixed, the digits, the capitals and a space
+        roman_24x24,    ///< 2424ROM.FNT: fixed, the digits, the capitals and a space
+        round_24x24     ///< 2424ROUD.FNT: fixed, the digits, the capitals and a space
+    };
+
+    /**
+     * @brief 61 fonts of Cyest Graph 3.2, the VESA graphics unit of Prana's PC's Cyest Desk (1997),
+     *        named after its constants, in Code Page 437.
+     *
+     * 8 pixels wide but two, which draw 7 columns and move by 6. The cyrillic, greek, hebrew and
+     * thai fonts draw their letters on the Latin letters' codes. "Copyright (c) 1997 Prana's PC.
+     * All right reserved."
+     */
+    enum class cygraph_font {
+        alps10,      ///< Alps10Font: 8 wide, 10 rows
+        georgian,    ///< Georgianfont: 8 wide, 14 rows
+        alps7,       ///< Alps7Font: 8 wide, 7 rows
+        alps8,       ///< Alps8Font: 8 wide, 8 rows
+        alps9,       ///< Alps9Font: 8 wide, 9 rows
+        antique,     ///< Antiquefont: 8 wide, 14 rows
+        font36,      ///< Font36: 8 wide, 11 rows
+        courier,     ///< Courierfont: 8 wide, 14 rows
+        blcksnsf,    ///< Blcksnsffont: 8 wide, 10 rows
+        block,       ///< Blockfont: 8 wide, 14 rows
+        lcd,         ///< Lcdfont: 8 wide, 14 rows
+        bold,        ///< Boldfont: 8 wide, 14 rows
+        alps11,      ///< Alps11Font: 8 wide, 11 rows
+        bigserif,    ///< Bigseriffont: 8 wide, 14 rows
+        modern,      ///< Modernfont: 8 wide, 16 rows
+        ocr,         ///< Ocrfont: 8 wide, 14 rows
+        cntdown,     ///< Cntdownfont: 8 wide, 14 rows
+        computer,    ///< Computerfont: 8 wide, 14 rows
+        future,      ///< Futurefont: 8 wide, 14 rows
+        gaelic,      ///< Gaelicfont: 8 wide, 14 rows
+        font44,      ///< Font44: 8 wide, 9 rows
+        font8x10,    ///< Font8X10: 8 wide, 10 rows
+        alps,        ///< Alpsfont: 8 wide, 14 rows
+        cyrillic,    ///< Cyrillicfont: 8 wide, 14 rows
+        alps6,       ///< Alps6Font: 8 wide, 6 rows
+        scribble,    ///< Scribblefont: 8 wide, 16 rows
+        script,      ///< Scriptfont: 8 wide, 14 rows
+        script2,     ///< Script2Font: 8 wide, 14 rows
+        dragon,      ///< Dragonfont: 8 wide, 16 rows
+        font30,      ///< Font30: 8 wide, 13 rows
+        side,        ///< Sidefont: 8 wide, 10 rows
+        font3q,      ///< Font3Q: 8 wide, 12 rows
+        similite,    ///< Similitefont: 8 wide, 14 rows
+        italic,      ///< Italicfont: 8 wide, 14 rows
+        font8x11sns, ///< Font8X11Sns: 8 wide, 11 rows
+        sanserif,    ///< Sanseriffont: 8 wide, 14 rows
+        medieval,    ///< Medievalfont: 8 wide, 14 rows
+        font8x8thin, ///< Font8X8Thin: 6 wide, 8 rows, 7 columns drawn
+        hollow,      ///< Hollowfont: 8 wide, 14 rows
+        frankfrt,    ///< Frankfrtfont: 8 wide, 14 rows
+        fresno,      ///< Fresnofont: 8 wide, 14 rows
+        oldeng,      ///< Oldengfont: 8 wide, 14 rows
+        broadway,    ///< Broadwayfont: 8 wide, 14 rows
+        hebrew,      ///< Hebrewfont: 8 wide, 14 rows
+        italics,     ///< Italicsfont: 8 wide, 14 rows
+        itt,         ///< Ittfont: 8 wide, 14 rows
+        super,       ///< Superfont: 8 wide, 8 rows
+        greek,       ///< Greekfont: 8 wide, 14 rows
+        roman,       ///< Romanfont: 8 wide, 14 rows
+        thai,        ///< Thaifont: 8 wide, 14 rows
+        thin,        ///< Thinfont: 8 wide, 14 rows
+        huge,        ///< Hugefont: 8 wide, 16 rows
+        hylas,       ///< Hylasfont: 8 wide, 14 rows
+        ocr2,        ///< Ocr2Font: 8 wide, 14 rows
+        small_font,  ///< Smallfont: 6 wide, 6 rows, 7 columns drawn
+        font8x14thi, ///< Font8X14Thi: 8 wide, 14 rows
+        smalcaps,    ///< Smalcapsfont: 8 wide, 14 rows
+        stretch,     ///< Stretchfont: 8 wide, 14 rows
+        senapl,      ///< Senaplfont: 8 wide, 14 rows
+        deco,        ///< Decofont: 8 wide, 16 rows
+        hearst       ///< Hearstfont: 8 wide, 16 rows
+    };
+
+    /**
+     * @brief The 24 fonts of GrafX 1.4, Stefan Goehler's VESA graphics unit for Turbo Pascal
+     *        (1996-1998), named after their files, in Code Page 437.
+     *
+     * 22 are 8 x 16 and move by 9. HYENA's pixels are grey levels, drawn as coverage: its text is
+     * antialiased. LITTN2, "Small Font", is a vector font, made at its native size, 28 pixels,
+     * where a capital is 18 tall; font::at_size() makes it at others. "(c) 1996-1998 by Stefan
+     * Goehler, Germany".
+     */
+    enum class grafx_font {
+        antique,  ///< ANTIQUE.CHS
+        atrax,    ///< ATRAX.CHS
+        bold,     ///< BOLD.CHS
+        broadway, ///< BROADWAY.CHS
+        computer, ///< COMPUTER.CHS
+        courier,  ///< COURIER.CHS
+        descent,  ///< DESCENT.CHS
+        dragon,   ///< DRAGON.CHS
+        frankfrt, ///< FRANKFRT.CHS
+        future,   ///< FUTURE.CHS
+        hollow,   ///< HOLLOW.CHS
+        hyena,    ///< HYENA.CHS: 8-bit, grey levels
+        italic,   ///< ITALIC.CHS
+        lcd,      ///< LCD.CHS
+        lite,     ///< LITE.CHS
+        littn2,   ///< LITTN2.CHS: the vector font
+        medieval, ///< MEDIEVAL.CHS
+        new_font, ///< NEW.CHS
+        ocr,      ///< OCR.CHS
+        roman,    ///< ROMAN.CHS
+        sans,     ///< SANS.CHS
+        scribble, ///< SCRIBBLE.CHS
+        script,   ///< SCRIPT.CHS
+        stakka    ///< STAKKA.CHS
+    };
+
+    /**
+     * @brief The seven fonts of the SPX Library 3.0's font demo, Scott D. Ramsay's VGA game
+     *        library for Turbo Pascal (1993), named after their files, in Code Page 437.
+     *
+     * Drawn as masks: SCIFI's shades are not kept. "The SPX Library Copyright 1993 Scott D.
+     * Ramsay".
+     */
+    enum class spx_font {
+        stop,   ///< STOP.SFN: 5 rows, the digits, the capitals and the small letters
+        defsfn, ///< DEFSFN.SFN: up to 6 rows, codes 1 to 122
+        mono8,  ///< MONO8.SFN: 8 rows, codes 33 to 126
+        scifi,  ///< SCIFI.SFN: 8 rows, shaded, codes 33 to 126
+        west,   ///< WEST.SFN: 7 rows, codes 33 to 125
+        sysf,   ///< SYSF.SFN: 6 rows, codes 33 to 125
+        tiny    ///< TINY.SFN: 4 rows, codes 33 to 125
+    };
+
+    /**
+     * @brief Pix2 1.4.1's font SMALL.FNT, a VGA game library for Turbo Pascal (1997): most
+     *        letters 3 x 5, in Code Page 437. "Copyright(c)1997, Jonathan Nicolas, Ethan Brodsky,
+     *        Jason Morriss, Yuri Kirsanov".
+     */
+    enum class pix2_font {
+        small_font  ///< SMALL.FNT; small is a macro of Windows' headers
+    };
+
+    /**
      * @brief A registered font: its glyph pictures, uploaded as a texture atlas, and its font and
      *        glyph properties. Move-only, as a @ref texture is: the font is unregistered when it
      *        goes, and one that goes after the application is torn down has nothing left to
@@ -231,6 +411,43 @@ namespace neutrino {
             /// @throws std::runtime_error for a value that names no XLIB font, or when the
             ///         application is not ready.
             [[nodiscard]] static font create(xlib_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief A built-in font of Jou-Nan Chen's, nearest-filtered unless told otherwise, as
+            ///        a BIOS font is.
+            /// @throws std::runtime_error for a value that names no Chen font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(chen_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief A built-in Cyest Graph font, nearest-filtered unless told otherwise.
+            /// @throws std::runtime_error for a value that names no Cyest Graph font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(cygraph_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief A built-in GrafX font, nearest-filtered unless told otherwise. LITTN2 is a
+            ///        scalable font, at 28 pixels: at_size() makes it at others.
+            /// @throws std::runtime_error for a value that names no GrafX font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(grafx_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief A built-in SPX Library font, nearest-filtered unless told otherwise.
+            /// @throws std::runtime_error for a value that names no SPX font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(spx_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief Pix2's built-in font, nearest-filtered unless told otherwise.
+            /// @throws std::runtime_error for a value that names no Pix2 font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(pix2_font which,
                                              atlas_texture_format format = atlas_texture_format::automatic,
                                              texture_filter filter = texture_filter::nearest);
 

@@ -2,7 +2,8 @@
 // Tests for fonts: the code point mapping kept as glyph indices (own glyph, default glyph, none); onyx bitmap fonts
 // drawn into glyph atlases (metrics, ABC spacing, charset mapping incl. CP437's control-byte
 // pictures); bitmap font decoders (built-in detection of FON files, custom decoders, failures);
-// BIOS and XLIB fonts, the XLIB ones drawn as XLIB drew them; a font as a type: move-only,
+// BIOS and XLIB fonts, the XLIB ones drawn as XLIB drew them; the Chen, Cyest Graph, GrafX, SPX
+// and Pix2 fonts, HYENA's grey levels as coverage, LITTN2 scalable; a font as a type: move-only,
 // unregistered when it goes, an id only from one that stays.
 //
 #include <doctest/doctest.h>
@@ -21,6 +22,12 @@
 #include "video/text/onyx_bitmap_font.hh"
 
 #include <onyx_font/bios_font.hh>
+#include <onyx_font/charset.hh>
+#include <onyx_font/chen_font.hh>
+#include <onyx_font/cygraph_font.hh>
+#include <onyx_font/grafx_font.hh>
+#include <onyx_font/pix2_font.hh>
+#include <onyx_font/spx_font.hh>
 #include <onyx_font/xlib_font.hh>
 
 #include <array>
@@ -66,6 +73,64 @@ namespace {
         m.external_leading = 1;
         m.avg_width = 2;
         return {"synthetic", 'A', 'C', 'B', 'C', m, std::move(spacing), std::move(storage)};
+    }
+
+    // The glyphs of registered font @p f against onyx font @p onyx, code by code: each code's own
+    // glyph, its advance, and its picture holding each pixel of the onyx glyph, opaque for ink
+    // or, with @p coverage, the alpha of its value. Returns the codes that differ.
+    int glyph_mismatches(const font& f, const onyx_font::bitmap_font& onyx,
+                         std::span <const std::uint8_t> coverage = {}) {
+        const auto& loaded = require_fonts_manager().get(f);
+        REQUIRE(loaded.pixels != nullptr);
+        int mismatches = 0;
+        for (const auto& [code, g] : onyx.get_codes()) {
+            const char32_t cp = onyx_font::decode_char(onyx.get_charset(), static_cast <std::uint8_t>(code));
+            const auto index = loaded.own_glyph(cp);
+            if (!index) {
+                mismatches++;
+                continue;
+            }
+            const auto& p = loaded.glyph_props[*index];
+            const auto& s = onyx.get_spacing_at(g);
+            const auto glyph = onyx.get_glyph_at(g);
+            const int a = s.a_space.value_or(0);
+            const int advance = a + s.b_space.value_or(glyph.width()) + s.c_space.value_or(0);
+            bool same = p.advance == static_cast <float>(advance);
+            const auto& place = loaded.pixels->places[*index];
+            const auto& page = loaded.pixels->pages[place.page];
+            for (std::uint16_t y = 0; y < glyph.height(); y++) {
+                for (std::uint16_t x = 0; x < glyph.width(); x++) {
+                    // Bitmap rows start at the cell top, the A space left of the ink
+                    const int px = a + x - p.bearing_x;
+                    const int py = y - p.y_offset;
+                    int alpha = 0;
+                    if (px >= 0 && py >= 0 && px < place.picture.w && py < place.picture.h) {
+                        const auto pixel = page.get_pixel(place.picture.x + px, place.picture.y + py);
+                        REQUIRE(pixel.has_value());
+                        alpha = pixel->a;
+                    }
+                    int expected = 0;
+                    if (glyph.pixel(x, y)) {
+                        expected = coverage.empty() ? 255 : coverage[glyph.value(x, y)];
+                    }
+                    same = same && alpha == expected;
+                }
+            }
+            if (!same) {
+                mismatches++;
+            }
+        }
+        return mismatches;
+    }
+
+    // Registered font @p f, made from onyx font @p onyx: its rows, its baseline, its glyphs.
+    void check_built_in(const font& f, const onyx_font::bitmap_font& onyx) {
+        CAPTURE(std::string(onyx.get_name()));
+        const auto props = get_font_properties(f);
+        const auto& m = onyx.get_metrics();
+        CHECK(props.line_height == m.pixel_height + m.external_leading);
+        CHECK(props.baseline == m.ascent);
+        CHECK(glyph_mismatches(f, onyx) == 0);
     }
 
     constexpr std::array <std::uint8_t, 4> synthetic_magic{'N', 'T', 'F', '0'};
@@ -459,21 +524,22 @@ TEST_SUITE("neutrino::font::create") {
         neutrino::test::test_application app("xlib fonts");
         const struct {
             xlib_font which;
-            const onyx_font::bitmap_font& (*xlib)();
+            onyx_font::xlib_face face;
             int rows;
             int baseline;
             bool arrows; // codes 30 and 31, CP437's ▲ and ▼
-        } fonts[] = {{xlib_font::tiny4, onyx_font::xlib_font_tiny4, 4, 4, false},
-                     {xlib_font::smalthin, onyx_font::xlib_font_smalthin, 6, 5, false},
-                     {xlib_font::fixed6x8, onyx_font::xlib_font_fixed6x8, 8, 7, true},
-                     {xlib_font::var6x8, onyx_font::xlib_font_var6x8, 8, 7, true},
-                     {xlib_font::crisp6x9, onyx_font::xlib_font_crisp6x9, 9, 7, false},
-                     {xlib_font::varswisl, onyx_font::xlib_font_varswisl, 9, 7, false},
-                     {xlib_font::varswisb, onyx_font::xlib_font_varswisb, 9, 7, false},
-                     {xlib_font::modernb, onyx_font::xlib_font_modernb, 10, 8, false},
-                     {xlib_font::timpani, onyx_font::xlib_font_timpani, 11, 9, false}};
+        } fonts[] = {{xlib_font::tiny4, onyx_font::xlib_face::tiny4, 4, 4, false},
+                     {xlib_font::smalthin, onyx_font::xlib_face::smalthin, 6, 5, false},
+                     {xlib_font::fixed6x8, onyx_font::xlib_face::fixed6x8, 8, 7, true},
+                     {xlib_font::var6x8, onyx_font::xlib_face::var6x8, 8, 7, true},
+                     {xlib_font::crisp6x9, onyx_font::xlib_face::crisp6x9, 9, 7, false},
+                     {xlib_font::varswisl, onyx_font::xlib_face::varswisl, 9, 7, false},
+                     {xlib_font::varswisb, onyx_font::xlib_face::varswisb, 9, 7, false},
+                     {xlib_font::modernb, onyx_font::xlib_face::modernb, 10, 8, false},
+                     {xlib_font::timpani, onyx_font::xlib_face::timpani, 11, 9, false}};
         for (const auto& f : fonts) {
             CAPTURE(static_cast <int>(f.which));
+            const auto& onyx = onyx_font::xlib_font(f.face);
             const font xlib = font::create(f.which);
             const auto props = get_font_properties(xlib);
             CHECK(props.line_height == f.rows);
@@ -483,10 +549,10 @@ TEST_SUITE("neutrino::font::create") {
             CHECK_FALSE(has_glyph(xlib, U'é')); // CP437's 130, past every XLIB font
             for (char32_t code = U' '; code <= U'~'; ++code) {
                 CAPTURE(static_cast <std::uint32_t>(code));
-                const auto& s = f.xlib().get_spacing(code);
+                const auto& s = onyx.get_spacing(code);
                 const auto glyph = get_glyph_properties(xlib, code);
                 REQUIRE(glyph.has_value());
-                const int ink = f.xlib().get_glyph(code).width();
+                const int ink = onyx.get_glyph(code).width();
                 CHECK(glyph->advance == static_cast <float>(s.a_space.value_or(0) + s.b_space.value_or(ink)
                                                             + s.c_space.value_or(0)));
             }
@@ -520,10 +586,84 @@ TEST_SUITE("neutrino::font::create") {
         // The house moves the pen 6 and inks 7: its last column falls in the next code's cell,
         // here a ' with no ink of its own on that row
         CHECK(get_glyph_properties(fixed, U'⌂')->advance == 6.0f);
-        REQUIRE_FALSE(onyx_font::xlib_font_fixed6x8().get_glyph(U'\'').pixel(0, 6));
+        REQUIRE_FALSE(onyx_font::xlib_font(onyx_font::xlib_face::fixed6x8).get_glyph(U'\'').pixel(0, 6));
         const bitmask house = text_mask("⌂'", fixed);
         CHECK(house.width() == 12);
         CHECK(row(house, 6).substr(0, 7) == "#######");
+    }
+
+    TEST_CASE("every font of Chen's, Cyest Graph's, GrafX's, SPX's and Pix2's: each value its own font") {
+        neutrino::test::test_application app("built-in collections");
+        for (int i = 0; i < 34; i++) {
+            check_built_in(font::create(static_cast <chen_font>(i)),
+                           onyx_font::chen_font(static_cast <onyx_font::chen_face>(i)));
+        }
+        for (int i = 0; i < 61; i++) {
+            check_built_in(font::create(static_cast <cygraph_font>(i)),
+                           onyx_font::cygraph_font(static_cast <onyx_font::cygraph_face>(i)));
+        }
+        for (int i = 0; i < 24; i++) {
+            const auto which = static_cast <grafx_font>(i);
+            if (which != grafx_font::littn2 && which != grafx_font::hyena) {
+                check_built_in(font::create(which), onyx_font::grafx_font(static_cast <onyx_font::grafx_face>(i)));
+            }
+        }
+        for (int i = 0; i < 7; i++) {
+            check_built_in(font::create(static_cast <spx_font>(i)),
+                           onyx_font::spx_font(static_cast <onyx_font::spx_face>(i)));
+        }
+        check_built_in(font::create(pix2_font::small_font), onyx_font::pix2_font(onyx_font::pix2_face::small_font));
+
+        // A few by name: Chen's 1616CHN keeps 陳 on 'a', SPX's STOP has its space
+        const font chinese = font::create(chen_font::chinese_16x16);
+        CHECK(has_glyph(chinese, U'a'));
+        CHECK(get_glyph_properties(chinese, U' ')->advance == 16.0f);
+        const font stop = font::create(spx_font::stop);
+        CHECK(get_font_properties(stop).space_advance == 3);
+
+        CHECK_THROWS_AS((void)font::create(static_cast <chen_font>(34)), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(static_cast <cygraph_font>(61)), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(static_cast <grafx_font>(24)), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(static_cast <spx_font>(7)), std::runtime_error);
+        CHECK_THROWS_AS((void)font::create(static_cast <pix2_font>(1)), std::runtime_error);
+    }
+
+    TEST_CASE("HYENA's grey levels draw as coverage") {
+        const auto coverage = hyena_coverage();
+        REQUIRE(coverage.size() == 256);
+        CHECK(coverage[0] == 0);
+        CHECK(coverage[31] == 0);
+        CHECK(coverage[32] == 0);   // grey 0 of 63
+        CHECK(coverage[33] == 8);   // grey 2 of 63
+        CHECK(coverage[47] == 121); // grey 30 of 63
+        CHECK(coverage[63] == 251); // grey 62 of 63
+        CHECK(coverage[64] == 0);
+        CHECK(coverage[255] == 0);
+
+        neutrino::test::test_application app("hyena");
+        const auto& onyx = onyx_font::grafx_font(onyx_font::grafx_face::hyena);
+        const font hyena = font::create(grafx_font::hyena);
+        CHECK(get_font_properties(hyena).baseline == onyx.get_metrics().ascent);
+        CHECK(glyph_mismatches(hyena, onyx, coverage) == 0);
+        CHECK(glyph_mismatches(hyena, onyx) > 0); // not opaque ink
+
+        const std::array <std::uint8_t, 3> short_table{};
+        CHECK_THROWS_AS((void)convert_bitmap_font(onyx, short_table), std::runtime_error);
+    }
+
+    TEST_CASE("LITTN2 is a scalable font at its own 28 pixels") {
+        neutrino::test::test_application app("littn2");
+        const font littn2 = font::create(grafx_font::littn2);
+        const auto& loaded = require_fonts_manager().get(littn2);
+        CHECK(loaded.face != nullptr);
+        CHECK(loaded.pixel_size == 28.0f);
+        const auto props = get_font_properties(littn2);
+        CHECK(props.baseline == 21);
+        CHECK(props.space_advance == 17);
+        CHECK(get_glyph_properties(littn2, U'A')->advance == 18.0f);
+        const font twice = littn2.at_size(56.0f);
+        CHECK(get_glyph_properties(twice, U'A')->advance == 36.0f);
+        CHECK(text_mask("A", littn2).width() == 18);
     }
 
     TEST_CASE("a font from a glyph atlas takes glyph ids as code points") {

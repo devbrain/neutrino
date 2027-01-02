@@ -145,6 +145,49 @@ Bitmap typefaces are treated differently by country. In the US a typeface design
 protected, and plain bitmap fonts usually go with it. Elsewhere, Germany and the UK among them,
 designs can be. The table therefore follows each file's own terms.
 
+### 5.1 The other collections: decided 2027-01-02
+
+The owner decided on 2027-01-02 that rows 3 to 5 ship after all. Their files are still under
+copyright, but a bitmap typeface design is unprotected in the US, and its 25 years in the UK and
+Germany have passed. Decided with it:
+- **All of them ship**, credited, as onyx_font built-ins: Chen's 34, Cyest Graph's 64, GrafX's 22
+  bitmap fonts with HYENA and LITTN2, SPX's 7 and Pix2's SMALL, each file byte for byte.
+- **Copies of IBM's BIOS fonts are left out**: Cyest Graph's Font8X8, Font8X14 and Font8X16 and
+  GrafX's SYS8X16, SYS16X16 and SYSFONT2. That leaves Cyest Graph 61 fonts.
+- **onyx_font gives each collection one enum and one lookup**, `grafx_font(grafx_face::dragon)`
+  with its file beside it; XLIB's nine take that shape too, as neutrino is their only user. The
+  BIOS fonts keep their three functions. neutrino names each collection as it names XLIB's: an
+  enum and `font::create` of it.
+- **neutrino draws every font as a tinted mask.** HYENA's pixels are grey levels, so it draws
+  antialiased, as a TrueType font does; the SPX fonts' colours are not drawn, only their shapes.
+- **Chen's values are named by style and size**, his abbreviations written out
+  (`gothic_16x16`), as his file names start with digits.
+
+How each library drew its text, checked in DOSBox against the compiled units or read in the
+sources, so that each font spaces as its program spaced it:
+- **Chen** (SVGA256.TPU, checked on all 34 files): a fixed font moves the pen by its nominal width
+  (9 for the 0916 fonts, whose rows are 8 bits) and draws every bit of its rows. A `#` font moves
+  by its ink's rightmost column plus 2, a blank glyph by half its byte-rounded width. The 36-glyph
+  files are 0 to 9 and A to Z. 1616CHN's 45 hanzi, Chen's name 陳洲男 among them, keep the codes
+  FONTS.PAS gives them, 97 on: two of them are not read with certainty, and 40 to 44 repeat five
+  of the others smaller, so they could not all have code points of their own.
+- **SPX** (SPX_SFN.TPU, checked on all 7 fonts): a glyph moves the pen by its ink's rightmost
+  column plus 2, a blank one by its width plus 1; a space it has no glyph for by half its widest
+  glyph, rounded up, and any other missing code by nothing.
+- **Cyest Graph** (CYGRAPH.PAS `outtextxy`): the pen moves by the font's width plus a separator
+  the caller chooses; each row draws its width plus one bits, from the top bit.
+- **GrafX** (GRAFX.PAS `writexy`): a bitmap font moves by its width plus the header's distance;
+  HYENA draws each sprite at its own offsets and moves by its stored width plus the distance, and
+  by the header's width for a code it lacks; LITTN2 moves by its widest point plus a twelfth of
+  its size, a space by its size squared over 7. The demo's palette for its closing text in HYENA
+  gives index 32 + i the grey 2i of 63, i from 0 to 31: that is its coverage. (A line left
+  commented out gives 31 + i the value 2i - 1, i from 1, which GrafX 1.4's 8-bit `setrgbpalette`
+  would draw nearly black.)
+- **Pix2** (PIX2TEXT.PAS `PixWrite`): the pen moves by each glyph's width plus 1.
+
+Order: XLIB's reshape; Chen; Cyest Graph; GrafX's decoder and fonts; SPX's decoder and fonts;
+Pix2's; then neutrino's names for them.
+
 ## 6. Picture and animation formats
 
 - onyx_image and onyx_anim already read everything these archives use: PCX, LBM, BMP, GIF,

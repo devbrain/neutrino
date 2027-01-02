@@ -4,9 +4,12 @@
 
 #include "video/text/onyx_bitmap_font.hh"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -31,7 +34,22 @@ namespace neutrino {
         constexpr char32_t last_code_point = 0xFFFF;
     }
 
-    converted_font convert_bitmap_font(const onyx_font::bitmap_font& font) {
+    std::span <const std::uint8_t> hyena_coverage() noexcept {
+        static const auto table = [] {
+            std::array <std::uint8_t, 256> out{};
+            for (int i = 0; i < 32; i++) {
+                const int grey = 2 * i; // of the DAC's 63
+                out[static_cast <std::size_t>(32 + i)] = static_cast <std::uint8_t>((grey * 255 + 31) / 63);
+            }
+            return out;
+        }();
+        return table;
+    }
+
+    converted_font convert_bitmap_font(const onyx_font::bitmap_font& font,
+                                       std::span <const std::uint8_t> coverage) {
+        ENFORCE(coverage.empty() || coverage.size() == 256, "Bitmap font", font.get_name(), ": a coverage of",
+                coverage.size(), "values, not 256");
         // Every code with its glyph, ascending. A glyph's id is the first code that shows it: the
         // font's codes, where no two codes share a glyph.
         const auto codes = font.get_codes();
@@ -61,14 +79,24 @@ namespace neutrino {
             const auto glyph = font.get_glyph_at(g);
             const int a = font.get_spacing_at(g).a_space.value_or(0);
             builder.start_glyph(*id_of[g], {.advance = static_cast <float>(advance_of(font, g))});
-            bitmask mask(glyph.width(), glyph.height());
-            for (std::uint16_t y = 0; y < glyph.height(); y++) {
-                for (std::uint16_t x = 0; x < glyph.width(); x++) {
-                    mask.set(x, y, glyph.pixel(x, y)); // ink: any value but the transparent one
+            // Bitmap rows start at the cell top; the baseline is `ascent` below it.
+            if (coverage.empty()) {
+                bitmask mask(glyph.width(), glyph.height());
+                for (std::uint16_t y = 0; y < glyph.height(); y++) {
+                    for (std::uint16_t x = 0; x < glyph.width(); x++) {
+                        mask.set(x, y, glyph.pixel(x, y)); // ink: any value but the transparent one
+                    }
+                }
+                builder.put_mask(a, -ascent, mask, 0xFF);
+            } else {
+                for (std::uint16_t y = 0; y < glyph.height(); y++) {
+                    for (std::uint16_t x = 0; x < glyph.width(); x++) {
+                        if (glyph.pixel(x, y)) {
+                            builder.put(a + x, y - ascent, coverage[glyph.value(x, y)]);
+                        }
+                    }
                 }
             }
-            // Bitmap rows start at the cell top; the baseline is `ascent` below it.
-            builder.put_mask(a, -ascent, mask, 0xFF);
             builder.end_glyph();
         }
 
