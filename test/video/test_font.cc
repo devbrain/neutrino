@@ -2,12 +2,15 @@
 // Tests for fonts: the code point mapping kept as glyph indices (own glyph, default glyph, none); onyx bitmap fonts
 // drawn into glyph atlases (metrics, ABC spacing, charset mapping incl. CP437's control-byte
 // pictures); bitmap font decoders (built-in detection of FON files, custom decoders, failures);
-// BIOS fonts; a font as a type: move-only, unregistered when it goes, an id only from one that
-// stays.
+// BIOS and XLIB fonts, the XLIB ones drawn as XLIB drew them; a font as a type: move-only,
+// unregistered when it goes, an id only from one that stays.
 //
 #include <doctest/doctest.h>
 
 #include <neutrino/video/text/font.hh>
+
+#include <neutrino/video/image/bitmask.hh>
+#include <neutrino/video/text/draw_text.hh>
 
 #include "image_atlas_access.hh"
 #include "test_application.hh"
@@ -18,6 +21,7 @@
 #include "video/text/onyx_bitmap_font.hh"
 
 #include <onyx_font/bios_font.hh>
+#include <onyx_font/xlib_font.hh>
 
 #include <array>
 #include <cstdint>
@@ -28,6 +32,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -448,6 +453,77 @@ TEST_SUITE("neutrino::font::create") {
             const font bios = font::create(which);
             CHECK(require_fonts_manager().get(bios).font_props.line_height == height);
         }
+    }
+
+    TEST_CASE("every XLIB font: its rows, its baseline, its codes, each glyph's own advance") {
+        neutrino::test::test_application app("xlib fonts");
+        const struct {
+            xlib_font which;
+            const onyx_font::bitmap_font& (*xlib)();
+            int rows;
+            int baseline;
+            bool arrows; // codes 30 and 31, CP437's ▲ and ▼
+        } fonts[] = {{xlib_font::tiny4, onyx_font::xlib_font_tiny4, 4, 4, false},
+                     {xlib_font::smalthin, onyx_font::xlib_font_smalthin, 6, 5, false},
+                     {xlib_font::fixed6x8, onyx_font::xlib_font_fixed6x8, 8, 7, true},
+                     {xlib_font::var6x8, onyx_font::xlib_font_var6x8, 8, 7, true},
+                     {xlib_font::crisp6x9, onyx_font::xlib_font_crisp6x9, 9, 7, false},
+                     {xlib_font::varswisl, onyx_font::xlib_font_varswisl, 9, 7, false},
+                     {xlib_font::varswisb, onyx_font::xlib_font_varswisb, 9, 7, false},
+                     {xlib_font::modernb, onyx_font::xlib_font_modernb, 10, 8, false},
+                     {xlib_font::timpani, onyx_font::xlib_font_timpani, 11, 9, false}};
+        for (const auto& f : fonts) {
+            CAPTURE(static_cast <int>(f.which));
+            const font xlib = font::create(f.which);
+            const auto props = get_font_properties(xlib);
+            CHECK(props.line_height == f.rows);
+            CHECK(props.baseline == f.baseline);
+            CHECK(has_glyph(xlib, U'▲') == f.arrows);
+            CHECK(has_glyph(xlib, U'▼') == f.arrows);
+            CHECK_FALSE(has_glyph(xlib, U'é')); // CP437's 130, past every XLIB font
+            for (char32_t code = U' '; code <= U'~'; ++code) {
+                CAPTURE(static_cast <std::uint32_t>(code));
+                const auto& s = f.xlib().get_spacing(code);
+                const auto glyph = get_glyph_properties(xlib, code);
+                REQUIRE(glyph.has_value());
+                const int ink = f.xlib().get_glyph(code).width();
+                CHECK(glyph->advance == static_cast <float>(s.a_space.value_or(0) + s.b_space.value_or(ink)
+                                                            + s.c_space.value_or(0)));
+            }
+        }
+        const font tiny = font::create(xlib_font::tiny4);
+        CHECK(get_glyph_properties(tiny, U'H')->advance == 6.0f);
+        CHECK(get_glyph_properties(tiny, U'i')->advance == 2.0f);
+        const font timpani = font::create(xlib_font::timpani);
+        CHECK(get_glyph_properties(timpani, U'H')->advance == 7.0f);
+        CHECK_THROWS_AS((void)font::create(static_cast <xlib_font>(9)), std::runtime_error);
+    }
+
+    TEST_CASE("FIXED6X8 draws as XLIB drew it: 6 columns a code, its ⌂ inking a seventh") {
+        neutrino::test::test_application app("xlib fixed6x8");
+        const font fixed = font::create(xlib_font::fixed6x8);
+        // Row y of @p mask, '#' for a set bit
+        const auto row = [](const bitmask& mask, int y) {
+            std::string out;
+            for (int x = 0; x < mask.width(); ++x) {
+                out += mask.get(x, y) ? '#' : '.';
+            }
+            return out;
+        };
+        const bitmask a = text_mask("A", fixed);
+        CHECK(a.width() == 6);
+        CHECK(a.height() == 8);
+        CHECK(row(a, 0) == "..#...");
+        CHECK(row(a, 1) == ".#.#..");
+        CHECK(row(a, 4) == "#####.");
+        CHECK(row(a, 7) == "......");
+        // The house moves the pen 6 and inks 7: its last column falls in the next code's cell,
+        // here a ' with no ink of its own on that row
+        CHECK(get_glyph_properties(fixed, U'⌂')->advance == 6.0f);
+        REQUIRE_FALSE(onyx_font::xlib_font_fixed6x8().get_glyph(U'\'').pixel(0, 6));
+        const bitmask house = text_mask("⌂'", fixed);
+        CHECK(house.width() == 12);
+        CHECK(row(house, 6).substr(0, 7) == "#######");
     }
 
     TEST_CASE("a font from a glyph atlas takes glyph ids as code points") {

@@ -125,6 +125,28 @@ namespace neutrino {
     [[nodiscard]] NEUTRINO_EXPORT std::span <const std::uint8_t> bios_font_rows(bios_font which);
 
     /**
+     * @brief The nine fonts of XLIB, Themie Gouthas' Mode X library for DOS (1992-1993): small
+     *        hand-tuned faces, most of them proportional, in Code Page 437.
+     *
+     * FIXED6X8 has the codes 30 to 127, VAR6X8 30 to 126 and the others 32 to 127, 30 and 31
+     * being CP437's arrows ▲ and ▼. Some codes draw blank: 127 (⌂) everywhere but in FIXED6X8,
+     * which draws it, and VAR6X8, which has none; 126 (~) in MODERNB and TIMPANI; 95 (_) in
+     * TINY4. XLIB's manual places the library in the public domain and asks that it be passed on
+     * unmodified: its fonts come byte for byte, with that credit.
+     */
+    enum class xlib_font {
+        tiny4,    ///< TINY4: proportional, 4 rows
+        smalthin, ///< SMALTHIN: proportional, 6 rows
+        fixed6x8, ///< FIXED6X8: 6 pixels wide, 8 rows; its ⌂ inks 7 columns, as XLIB drew it
+        var6x8,   ///< VAR6X8: proportional, 8 rows
+        crisp6x9, ///< CRISP6X9: proportional, 9 rows
+        varswisl, ///< VARSWISL: proportional, light, 9 rows
+        varswisb, ///< VARSWISB: proportional, bold, 9 rows
+        modernb,  ///< MODERNB: proportional, bold, 10 rows
+        timpani   ///< TIMPANI: proportional, 11 rows
+    };
+
+    /**
      * @brief A registered font: its glyph pictures, uploaded as a texture atlas, and its font and
      *        glyph properties. Move-only, as a @ref texture is: the font is unregistered when it
      *        goes, and one that goes after the application is torn down has nothing left to
@@ -201,6 +223,14 @@ namespace neutrino {
             ///        font file is: its glyphs are 1-bit, so text drawn at a scale stays crisp.
             /// @throws std::runtime_error when the application is not ready.
             [[nodiscard]] static font create(bios_font which,
+                                             atlas_texture_format format = atlas_texture_format::automatic,
+                                             texture_filter filter = texture_filter::nearest);
+
+            /// @brief A built-in XLIB font, nearest-filtered unless told otherwise, as a BIOS
+            ///        font is.
+            /// @throws std::runtime_error for a value that names no XLIB font, or when the
+            ///         application is not ready.
+            [[nodiscard]] static font create(xlib_font which,
                                              atlas_texture_format format = atlas_texture_format::automatic,
                                              texture_filter filter = texture_filter::nearest);
 

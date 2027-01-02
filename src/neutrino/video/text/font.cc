@@ -14,6 +14,7 @@
 #include <failsafe/exception.hh>
 #include <onyx_font/bios_font.hh>
 #include <onyx_font/font_registry.hh>
+#include <onyx_font/xlib_font.hh>
 
 #include "services/service_access.hh"
 #include "video/atlas/texture_registry.hh"
@@ -147,6 +148,30 @@ namespace neutrino {
                 return font(register_bitmap_font(onyx_font::bios_font_8x16(), format, filter));
         }
         THROW_RUNTIME("Unknown BIOS font", static_cast <int>(which));
+    }
+
+    font font::create(xlib_font which, atlas_texture_format format, texture_filter filter) {
+        switch (which) {
+            case xlib_font::tiny4:
+                return font(register_bitmap_font(onyx_font::xlib_font_tiny4(), format, filter));
+            case xlib_font::smalthin:
+                return font(register_bitmap_font(onyx_font::xlib_font_smalthin(), format, filter));
+            case xlib_font::fixed6x8:
+                return font(register_bitmap_font(onyx_font::xlib_font_fixed6x8(), format, filter));
+            case xlib_font::var6x8:
+                return font(register_bitmap_font(onyx_font::xlib_font_var6x8(), format, filter));
+            case xlib_font::crisp6x9:
+                return font(register_bitmap_font(onyx_font::xlib_font_crisp6x9(), format, filter));
+            case xlib_font::varswisl:
+                return font(register_bitmap_font(onyx_font::xlib_font_varswisl(), format, filter));
+            case xlib_font::varswisb:
+                return font(register_bitmap_font(onyx_font::xlib_font_varswisb(), format, filter));
+            case xlib_font::modernb:
+                return font(register_bitmap_font(onyx_font::xlib_font_modernb(), format, filter));
+            case xlib_font::timpani:
+                return font(register_bitmap_font(onyx_font::xlib_font_timpani(), format, filter));
+        }
+        THROW_RUNTIME("Unknown XLIB font", static_cast <int>(which));
     }
 
     font font::at_size(float pixel_size) const {

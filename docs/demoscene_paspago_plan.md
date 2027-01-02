@@ -213,6 +213,10 @@ The unification plan is done (2026-12-30), and §1 and §5's questions are decid
    unchanged (decided 2026-12-31). The reference tool gained EMS for it. The port matches all
    327 passes of one run and passes 929 to 1127 of another, across the turn's repeat at 1024.
 4. The onyx_font XLIB decoder and fonts, once §5, 1 is decided.
+   Done: the decoder and the nine fonts in onyx_font (2026-12-31), the fonts byte for byte with
+   their credit and read as XLIB's XCharPut draws them, so FIXED6X8's ⌂ keeps the seventh column
+   of ink it puts in the next character's cell. neutrino makes them with `font::create(xlib_font)`
+   (2027-01-02). No ported program draws with them.
 5. §4's own effects: Qix, the feedback zoom, Snow and the plasma tunnel directly. Line Art and
    Fractal Plasma through the clean room.
    Done (2026-12-31), decided along the way: card 35 becomes a directory, linedance3.cpp then

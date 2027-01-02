@@ -59,8 +59,8 @@ string), right-to-left and complex scripts, and `printf`-style formatting (calle
 
 | Piece | State |
 |---|---|
-| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`; a `font`, made by `font::create` and converting to the `font_id` that drawing, layout and the UI take (P12, 2026-12-16; until then `register_font` / `unregister_font` gave the `font_id`); onyx bitmap fonts through decoders and `font::create(bios_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `font::create(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `f.at_size(px)` (FM4 step 1, 2026-12-06, as `font_at_size`); scaled antialiased text drawn at the scaled size (P13, 2026-12-28). A device reset rebuilds glyph atlases (FM6 item 2, taken over by RM6: `670d3a5`). Not yet: atlas growth (FM4 step 2), replacement in place (FM6 item 1) |
-| onyx_font | `bitmap_font` (glyphs of 1, 2, 4 or 8 bits with one transparent value; `char32_t` glyph codes in a `charset` — CP437 for BIOS — over a range or a code map, `get_codes()`; ABC spacing; since 2026-12-06), `vector_font` (BGI, Microsoft vector), `ttf_font` (behind `NEUTRINO_ONYX_FONT_LOADER_TTF`, needs FreeType), `font_factory` (`analyze`, `load_bitmap` / `load_vector` / `load_ttf`, `load_all_*`), `font_registry` (decoder plugins: Windows FNT / FON, GEM, BGI and, since 2026-12-06/07, 27 game font formats, onyx's `docs/game_fonts.md`), `font_source` (one source over every kind), `glyph_cache<Surface>` (rasterises and packs glyphs on demand), `text_renderer` (draw / aligned / wrapped / measure; word wrap since 2026-12-06), `bios_font_8x8/14/16` |
+| neutrino | links `neutrino::onyx_font`; `glyph_atlas` and `glyph_atlas_builder`; a `font`, made by `font::create` and converting to the `font_id` that drawing, layout and the UI take (P12, 2026-12-16; until then `register_font` / `unregister_font` gave the `font_id`); onyx bitmap fonts through decoders, `font::create(bios_font)` and, since 2027-01-02, XLIB's nine fonts as `font::create(xlib_font)`, layout queries in `text_layout.hh` (FM1, built 2026-11-08/09, done 2026-12-07); `glyph_mapping` and `font::create(glyph_atlas&&, glyph_mapping)` (FM2, 2026-11-09); `draw_text`, `render_text` and `text_mask` (FM3, 2026-12-06); TrueType / OpenType and vector fonts at any size, `f.at_size(px)` (FM4 step 1, 2026-12-06, as `font_at_size`); scaled antialiased text drawn at the scaled size (P13, 2026-12-28). A device reset rebuilds glyph atlases (FM6 item 2, taken over by RM6: `670d3a5`). Not yet: atlas growth (FM4 step 2), replacement in place (FM6 item 1) |
+| onyx_font | `bitmap_font` (glyphs of 1, 2, 4 or 8 bits with one transparent value; `char32_t` glyph codes in a `charset` — CP437 for BIOS — over a range or a code map, `get_codes()`; ABC spacing; since 2026-12-06), `vector_font` (BGI, Microsoft vector), `ttf_font` (behind `NEUTRINO_ONYX_FONT_LOADER_TTF`, needs FreeType), `font_factory` (`analyze`, `load_bitmap` / `load_vector` / `load_ttf`, `load_all_*`), `font_registry` (decoder plugins: Windows FNT / FON, GEM, BGI and, since 2026-12-06/07, 27 game font formats, onyx's `docs/game_fonts.md`), `font_source` (one source over every kind), `glyph_cache<Surface>` (rasterises and packs glyphs on demand), `text_renderer` (draw / aligned / wrapped / measure; word wrap since 2026-12-06), `bios_font_8x8/14/16`, the XLIB decoder and `xlib_font_tiny4()` to `xlib_font_timpani()` (2026-12-31) |
 | atlases | `image_atlas`, `build_atlas`, `atlas_address`; an `atlas`, made by `atlas::create`, owns its pages (R62, 2026-12-17; `register_atlas` is internal) — static only: no pictures can be added after it is made |
 | drawing | immediate quads from atlas pictures (`painter/draw_picture.cc`), on the painter's current layer (painter RM1, built) |
 
@@ -248,6 +248,7 @@ namespace neutrino {
         atlas_texture_format format = atlas_texture_format::automatic;
     };
     enum class bios_font { cga_8x8, ega_8x14, vga_8x16 };
+    enum class xlib_font { tiny4, smalthin, fixed6x8, var6x8, crisp6x9, varswisl, varswisb, modernb, timpani };
 
     // Built (P12, 2026-12-16): a font is an object, as a texture is; until then register_font gave a
     // font_id, unregister_font removed it and font_at_size made another size.
@@ -261,6 +262,7 @@ namespace neutrino {
             static font create(std::span<const std::uint8_t>, const bitmap_font_decoder&, std::size_t face = 0,
                                const font_options& = {});
             static font create(bios_font, atlas_texture_format = automatic, texture_filter = nearest);
+            static font create(xlib_font, atlas_texture_format = automatic, texture_filter = nearest);
             font at_size(float pixel_size) const;          // scalable fonts; shares the face (F1)
             operator font_id() const &;                    // what drawing, layout and the UI take
             operator font_id() const && = delete;          // not from a font about to go
