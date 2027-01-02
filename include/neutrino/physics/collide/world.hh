@@ -1168,7 +1168,7 @@ namespace neutrino::physics {
 
             /**
              * @brief Overlap-query core: report every collider whose shape overlaps @c self_shape
-             *        and passes @c self_filter.
+             *        and passes @c self_filter, except an @c IGNORE one, which is never reported.
              * @tparam Fn Callable @c on_hit(collider_id) invoked once per overlapping candidate.
              * @param self_shape  The querying shape.
              * @param self_filter The querying filter.
@@ -1184,8 +1184,9 @@ namespace neutrino::physics {
                 for_each_in_envelope(
                     detail::tight_box(self_shape), exclude_body, collider_id::INVALID, query_tiles,
                     [&](const shape_t& target_shape, const filter_props& target_filter,
-                        const material_props&, const collider_id& id) {
-                        if (!should_collide(self_filter, target_filter)) {
+                        const material_props& target_material, const collider_id& id) {
+                        if (target_material.response == response_mode::IGNORE
+                            || !should_collide(self_filter, target_filter)) {
                             return;
                         }
                         const bool rc = std::visit([&](const auto& my_shape) {

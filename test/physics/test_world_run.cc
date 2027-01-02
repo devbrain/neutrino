@@ -875,6 +875,23 @@ TEST_SUITE("world::run -- trigger pass") {
         CHECK(count_kind(ev, event_kind::TRIGGER_END) == 0);
     }
 
+    TEST_CASE("an IGNORE collider is never reported by a sensor; another sensor is") {
+        world w;
+        const collider_id zone = w.add(1, mk_static(aabb{{0, 0}, {4, 4}}, response_mode::SENSOR));
+        kinematic_body ghost = mk_kine(aabb{{1, 1}, {2, 2}}, vec{0, 0});
+        ghost.material.response = response_mode::IGNORE;
+        w.add(2, ghost);                                                  // a moving IGNORE body
+        w.add(3, mk_static(aabb{{3, 3}, {6, 6}}, response_mode::IGNORE)); // a resting one
+        const collider_id other = w.add(4, mk_static(aabb{{2, 0}, {5, 2}}, response_mode::SENSOR));
+        const auto& ev = w.run(BIG_REGION, 1.0f);
+        REQUIRE(count_kind(ev, event_kind::TRIGGER_BEGIN) == 1); // the two sensors, once
+        const world_event* begin = find_kind(ev, event_kind::TRIGGER_BEGIN);
+        REQUIRE(begin != nullptr);
+        const bool the_sensors = (begin->mover == zone && begin->target == other)
+                                 || (begin->mover == other && begin->target == zone);
+        CHECK(the_sensors);
+    }
+
     TEST_CASE("sensor filter: only senses matching categories") {
         world w;
         static_body zone = mk_static(aabb{{0, 0}, {4, 4}}, response_mode::SENSOR);
