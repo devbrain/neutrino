@@ -15,6 +15,7 @@
 #include "services/service_access.hh"
 #include <neutrino/audio/sound_effect.hh>
 #include <neutrino/audio/music_stream.hh>
+#include <neutrino/audio/pc_speaker.hh>
 
 #include <musac_backends/sdl3/sdl3_backend.hh>
 #include <musac/audio_device.hh>
@@ -89,6 +90,9 @@ namespace neutrino {
         for (auto* effect : m_effects) {
             effect->apply_group_volume(m_sfx_volume);
         }
+        for (auto* speaker : m_speakers) {
+            speaker->apply_group_volume(m_sfx_volume);
+        }
     }
 
     float sound_system::sfx_volume() const {
@@ -149,7 +153,8 @@ namespace neutrino {
     void sound_system::stop_music(std::chrono::microseconds fade_time) {
         if (m_music_slot) {
             m_music_slot->stop(fade_time);
-            // An explicit stop is not a natural finish -- detach so it stays silent.
+            // A stopped track calls nothing, though while it fades out it may still reach its
+            // end or wrap a loop: detach its callbacks.
             m_music_slot->remove_finish_callback();
             m_music_slot->remove_loop_callback();
             m_retiring_music = std::move(m_music_slot);
@@ -190,6 +195,16 @@ namespace neutrino {
 
     void sound_system::unregister_music(music_stream* music) {
         m_musics.erase(std::remove(m_musics.begin(), m_musics.end(), music), m_musics.end());
+    }
+
+    void sound_system::register_speaker(pc_speaker* speaker) {
+        if (std::find(m_speakers.begin(), m_speakers.end(), speaker) == m_speakers.end()) {
+            m_speakers.push_back(speaker);
+        }
+    }
+
+    void sound_system::unregister_speaker(pc_speaker* speaker) {
+        m_speakers.erase(std::remove(m_speakers.begin(), m_speakers.end(), speaker), m_speakers.end());
     }
 
     bool sound_system::claim_codec_id(const std::string& codec_id) {

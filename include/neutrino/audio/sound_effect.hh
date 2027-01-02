@@ -76,7 +76,8 @@ namespace neutrino {
         /// It runs on the main thread during the app's per-frame update -- not on the audio
         /// thread -- so it may freely touch game state, at up to one frame of latency. Because
         /// an effect can sound several overlapping channels, it fires once per channel that
-        /// ends. stop() does not trigger it. Replaces any previous callback; pass {} to clear.
+        /// ends. stop() does not trigger it, with a fade or without one. Replaces any previous
+        /// callback; pass {} to clear.
         void on_finished(std::function<void()> cb);
 
     private:

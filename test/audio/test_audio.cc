@@ -2,8 +2,10 @@
 #include <neutrino/audio/audio.hh>
 #include <neutrino/audio/sound_effect.hh>
 #include <neutrino/audio/music_stream.hh>
+#include <neutrino/audio/pc_speaker.hh>
 
 #include "test_application.hh"
+#include "audio/pc_speaker_access.hh"
 
 #include <chrono>
 #include <functional>
@@ -14,8 +16,8 @@
 #include <string>
 #include <thread>
 
-// Minimal valid WAV: 8000 Hz, mono, 16-bit PCM, 200 samples of silence.
-static std::string make_test_wav() {
+// Minimal valid WAV: 8000 Hz, mono, 16-bit PCM, @p samples of silence (200: 25 ms).
+static std::string make_test_wav(std::uint32_t samples = 200) {
     std::string s;
     auto u32 = [&s](std::uint32_t v) {
         for (int i = 0; i < 4; i++) s.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
@@ -26,7 +28,7 @@ static std::string make_test_wav() {
     const std::uint32_t sample_rate = 8000;
     const std::uint16_t channels = 1;
     const std::uint16_t bits = 16;
-    const std::uint32_t data_size = 200 * channels * bits / 8;
+    const std::uint32_t data_size = samples * channels * bits / 8;
 
     s += "RIFF"; u32(36 + data_size); s += "WAVE";
     s += "fmt "; u32(16); u16(1); u16(channels); u32(sample_rate);
@@ -272,6 +274,162 @@ TEST_SUITE("neutrino::audio") {
             CHECK_FALSE(first.has_value());
             CHECK_FALSE(second.has_value());
             CHECK(loaded.has_value());
+        }
+    }
+
+    // A stop or a pause, with a fade or without one, is no end of the sound: it calls no finish
+    // callback. play() continues a paused track, and starts one that played to its end again.
+    TEST_CASE("stop and pause call no finish callback; play() continues, or starts again") {
+        using namespace std::chrono_literals;
+        neutrino::test::test_application test_app("Audio stop and pause test");
+        REQUIRE(neutrino::audio_active());
+
+        const auto one_second = make_test_wav(8000);
+        auto pump_until = [&](auto pred) {
+            for (int i = 0; i < 400 && !pred(); ++i) {
+                test_app.iterate();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return pred();
+        };
+        auto pump_for = [&](std::chrono::milliseconds time) {
+            const auto end = std::chrono::steady_clock::now() + time;
+            while (std::chrono::steady_clock::now() < end) {
+                test_app.iterate();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        };
+
+        SUBCASE("music_stream: a faded pause, then play()") {
+            int finished = 0;
+            std::istringstream in(one_second);
+            auto music = neutrino::load_music(in);
+            music.on_finished([&] { ++finished; });
+            music.play(/*loop=*/false);
+            pump_for(50ms);
+            music.pause(50ms);
+            CHECK(pump_until([&] { return music.is_paused(); }));
+            pump_for(100ms);
+            CHECK(finished == 0);
+
+            music.play(/*loop=*/false);
+            CHECK_FALSE(music.is_paused());
+            CHECK(music.is_playing());
+            CHECK(pump_until([&] { return finished > 0; }));
+            CHECK(finished == 1);
+        }
+
+        SUBCASE("music_stream: a faded stop") {
+            int finished = 0;
+            std::istringstream in(one_second);
+            auto music = neutrino::load_music(in);
+            music.on_finished([&] { ++finished; });
+            music.play(/*loop=*/false);
+            pump_for(50ms);
+            music.stop(50ms);
+            CHECK(pump_until([&] { return !music.is_playing(); }));
+            pump_for(100ms);
+            CHECK(finished == 0);
+        }
+
+        SUBCASE("music_stream: a track that played to its end plays again") {
+            int finished = 0;
+            std::istringstream in(make_test_wav(4000)); // half a second
+            auto music = neutrino::load_music(in);
+            music.on_finished([&] { ++finished; });
+            music.play(/*loop=*/false);
+            CHECK(pump_until([&] { return finished == 1; }));
+
+            const auto again = std::chrono::steady_clock::now();
+            music.play(/*loop=*/false);
+            CHECK(pump_until([&] { return finished == 2; }));
+            // The whole half second again, not an end reached at once.
+            CHECK(std::chrono::steady_clock::now() - again >= 300ms);
+        }
+
+        SUBCASE("the music slot: a faded pause") {
+            int finished = 0;
+            neutrino::on_music_finished([&] { ++finished; });
+            {
+                std::istringstream in(one_second);
+                neutrino::play_music(in, /*loop=*/false);
+            }
+            pump_for(50ms);
+            neutrino::pause_music(50ms);
+            pump_for(200ms);
+            CHECK_FALSE(neutrino::is_music_playing());
+            CHECK(finished == 0);
+            neutrino::on_music_finished({});
+        }
+
+        SUBCASE("sound_effect: a faded stop") {
+            int finished = 0;
+            std::istringstream in(one_second);
+            auto sfx = neutrino::load_sfx(in);
+            sfx.on_finished([&] { ++finished; });
+            sfx.play();
+            pump_for(50ms);
+            sfx.stop(50ms);
+            CHECK(pump_until([&] { return !sfx.is_playing(); }));
+            pump_for(100ms);
+            CHECK(finished == 0);
+        }
+    }
+
+    TEST_CASE("the PC speaker: pause and play, stop, and the effects volume") {
+        using namespace std::chrono_literals;
+        neutrino::test::test_application test_app("PC speaker test");
+        REQUIRE(neutrino::audio_active());
+
+        auto wait_until = [](auto pred) {
+            for (int i = 0; i < 400 && !pred(); ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return pred();
+        };
+
+        SUBCASE("play() continues a paused speaker") {
+            auto speaker = neutrino::create_pc_speaker();
+            speaker.sound(440.0f, 100ms);
+            speaker.sound(660.0f, 100ms);
+            speaker.sound(880.0f, 100ms);
+            speaker.play();
+            speaker.pause();
+            const std::size_t queued = speaker.queue_size();
+            std::this_thread::sleep_for(300ms);
+            CHECK(speaker.queue_size() == queued); // paused: no queued tone starts
+            speaker.play();
+            CHECK(wait_until([&] { return speaker.is_queue_empty(); }));
+        }
+
+        SUBCASE("stop() drops the queue") {
+            auto speaker = neutrino::create_pc_speaker();
+            speaker.sound(440.0f, 1s);
+            speaker.sound(660.0f, 1s);
+            speaker.play();
+            speaker.stop();
+            CHECK(speaker.is_queue_empty());
+        }
+
+        SUBCASE("the speaker plays at the effects volume, and follows its changes") {
+            neutrino::set_sfx_volume(0.25f);
+            auto speaker = neutrino::create_pc_speaker();
+            const auto* stream = neutrino::detail::pc_speaker_access::stream(speaker);
+            REQUIRE(stream != nullptr);
+            CHECK(speaker.play_mml("T120 L1 C"));
+            CHECK(stream->volume() == doctest::Approx(0.25f));
+            neutrino::set_sfx_volume(0.5f);
+            CHECK(stream->volume() == doctest::Approx(0.5f));
+
+            // The registration follows the stream through moves.
+            neutrino::pc_speaker moved = std::move(speaker);
+            neutrino::set_sfx_volume(0.75f);
+            CHECK(stream->volume() == doctest::Approx(0.75f));
+            neutrino::pc_speaker assigned;
+            assigned = std::move(moved);
+            neutrino::set_sfx_volume(1.0f);
+            CHECK(stream->volume() == doctest::Approx(1.0f));
+            assigned.stop();
         }
     }
 

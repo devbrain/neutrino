@@ -25,6 +25,7 @@ namespace musac {
 namespace neutrino {
     class sound_effect;
     class music_stream;
+    class pc_speaker;
     namespace audio_detail { struct callback_relay; }
 
     /// Fail-soft: if the backend or device cannot be initialized, the
@@ -69,13 +70,15 @@ namespace neutrino {
             // Called once per frame by application::on_update.
             void dispatch_callbacks();
 
-            // Live-volume registry: sound_effect / music_stream instances
+            // Live-volume registry: sound_effect / music_stream / pc_speaker instances
             // register themselves so group volume changes reach their
             // streams. Registration is idempotent.
             void register_effect(sound_effect* effect);
             void unregister_effect(sound_effect* effect);
             void register_music(music_stream* music);
             void unregister_music(music_stream* music);
+            void register_speaker(pc_speaker* speaker);
+            void unregister_speaker(pc_speaker* speaker);
 
             // Codec ids already handed to the musac registry, for register_decoder_once().
             // musac's registry appends unconditionally and offers no unregister, so
@@ -99,6 +102,7 @@ namespace neutrino {
 
             std::vector <sound_effect*> m_effects;
             std::vector <music_stream*> m_musics;
+            std::vector <pc_speaker*> m_speakers;
             // The registries as dispatch_callbacks found them, kept so a frame allocates nothing.
             std::vector <sound_effect*> m_dispatch_effects;
             std::vector <music_stream*> m_dispatch_musics;

@@ -188,6 +188,7 @@ neutrino_subsystem(audio
         memory_io.hh
         music_stream.cc
         pc_speaker.cc
+        pc_speaker_access.hh
         sdl_io_stream.cc
         sdl_io_stream.hh
         sound_effect.cc

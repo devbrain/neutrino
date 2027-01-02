@@ -39,18 +39,22 @@ namespace neutrino {
         music_stream(const music_stream&) = delete;
         music_stream& operator=(const music_stream&) = delete;
 
-        /// @brief Start playing from the current position, fading in over @p fade_time.
+        /// @brief Start playing from the current position, fading in over @p fade_time. A paused
+        /// track continues from the pause; a stopped one, or one that played to its end,
+        /// starts from the beginning. No effect on a track that plays.
         /// @param loop when true (default) the track repeats indefinitely.
         /// @param fade_time how long the fade-in lasts; zero (default) starts at full volume.
         void play(bool loop = true, std::chrono::microseconds fade_time = {});
 
-        /// @brief Pause playback, fading out over @p fade_time; resume() continues from here.
+        /// @brief Pause playback, fading out over @p fade_time; resume() or play() continues
+        /// from here.
         void pause(std::chrono::microseconds fade_time = {});
 
         /// @brief Resume paused playback, fading in over @p fade_time.
         void resume(std::chrono::microseconds fade_time = {});
 
-        /// @brief Stop playback, fading out over @p fade_time.
+        /// @brief Stop playback, fading out over @p fade_time; the next play() starts from the
+        /// beginning. A paused track stops at once.
         void stop(std::chrono::microseconds fade_time = {});
 
         /// @brief Set this stream's own volume factor, clamped to [0, 1].
@@ -73,8 +77,8 @@ namespace neutrino {
         /// @brief Set a callback invoked when the track finishes on its own (a non-looping
         /// track reaching its end). It runs on the main thread during the app's per-frame
         /// update -- not on the audio thread -- so it may freely touch game state, at up to
-        /// one frame of latency. stop() does not trigger it. Replaces any previous callback;
-        /// pass {} to clear. No-op on an inert stream.
+        /// one frame of latency. stop() and pause() do not trigger it, with a fade or without
+        /// one. Replaces any previous callback; pass {} to clear. No-op on an inert stream.
         void on_finished(std::function<void()> cb);
 
         /// @brief Set a callback invoked each time a looping track wraps back to its start.

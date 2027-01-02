@@ -14,12 +14,17 @@ namespace musac {
 }
 
 namespace neutrino {
+    namespace detail {
+        struct pc_speaker_access;
+    }
+
     /// @brief Retro PC-speaker style tone generator, obtained from create_pc_speaker().
     ///
     /// Tones, beeps and silences are appended to an internal queue and played
     /// back in order. Move-only, non-copyable. A default-constructed (inert)
     /// speaker, as returned when audio is inactive, accepts every call as a
-    /// silent no-op. Its volume is the sfx group volume, taken at each play().
+    /// silent no-op. Its volume is the sfx group volume, and a change of that volume
+    /// reaches a speaker that plays at once.
     class NEUTRINO_EXPORT pc_speaker {
     public:
         /// @brief Construct an inert speaker (no backing stream; all calls are no-ops).
@@ -34,13 +39,15 @@ namespace neutrino {
         pc_speaker(const pc_speaker&) = delete;
         pc_speaker& operator=(const pc_speaker&) = delete;
 
-        /// @brief Start (or resume) playing the queued tones, applying the current sfx group volume.
+        /// @brief Start playing the queued tones at the sfx group volume. After pause(), the
+        /// speaker continues where the pause left off.
         void play();
 
-        /// @brief Pause playback; the queue and playback position are preserved for the next play().
+        /// @brief Pause playback; the queue and the place in the tone that sounds are kept
+        /// for the next play().
         void pause();
 
-        /// @brief Stop playback and discard the queue.
+        /// @brief Stop playback at once: cut the tone that sounds and discard the queue.
         void stop();
 
         /// @brief Append a tone of @p frequency_hz lasting @p duration to the queue.
@@ -55,14 +62,15 @@ namespace neutrino {
         /// @brief Discard all pending queued commands without stopping current playback.
         void clear_queue();
 
-        /// @brief Parse an MML (Music Macro Language) string and append the
-        /// resulting tones and rests to the queue.
+        /// @brief Parse an MML (Music Macro Language) string, replace the queue with the
+        /// tune's tones and rests, and start the speaker at the sfx group volume. The tone
+        /// that sounds plays out first.
         /// @param mml the MML string.
         /// @param strict when true, any syntax error aborts parsing and the call
         /// fails; when false (default), the parser is lenient and skips over
         /// malformed tokens.
-        /// @return true if parsing succeeded and commands were queued; false on a
-        /// parse failure (in strict mode) or on an inert speaker.
+        /// @return true if the tune was read and plays; false when it could not be read
+        /// (the queue is then empty) or on an inert speaker.
         bool play_mml(const std::string& mml, bool strict = false);
 
         /// @brief True if no commands are pending (also true for an inert speaker).
@@ -71,6 +79,12 @@ namespace neutrino {
         [[nodiscard]] size_t queue_size() const;
 
     private:
+        friend class sound_system;
+        friend struct detail::pc_speaker_access;
+
+        /// Set the stream's volume to the sfx group volume @p group.
+        void apply_group_volume(float group);
+
         std::unique_ptr<musac::pc_speaker_stream> m_stream;
     };
 }

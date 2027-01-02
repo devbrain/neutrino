@@ -8,6 +8,13 @@
 #include <musac/pc_speaker_stream.hh>
 
 namespace neutrino {
+    namespace {
+        float sfx_group_volume() {
+            auto* ss = maybe_sound_system();
+            return ss ? ss->sfx_volume() : 1.0f;
+        }
+    }
+
     pc_speaker::pc_speaker()
         : m_stream(nullptr) {
     }
@@ -16,21 +23,56 @@ namespace neutrino {
         : m_stream(std::move(stream)) {
         if (m_stream) {
             m_stream->open();
+            if (auto* ss = maybe_sound_system()) {
+                ss->register_speaker(this);
+            }
         }
     }
 
     pc_speaker::~pc_speaker() {
+        if (auto* ss = maybe_sound_system()) {
+            ss->unregister_speaker(this);
+        }
         m_stream.reset();
     }
 
-    pc_speaker::pc_speaker(pc_speaker&& other) noexcept = default;
-    pc_speaker& pc_speaker::operator=(pc_speaker&& other) noexcept = default;
+    pc_speaker::pc_speaker(pc_speaker&& other) noexcept
+        : m_stream(std::move(other.m_stream)) {
+        // other stays registered until its destructor runs; its stream is null now, so that
+        // registration is harmless.
+        if (m_stream) {
+            if (auto* ss = maybe_sound_system()) {
+                ss->register_speaker(this);
+            }
+        }
+    }
+
+    pc_speaker& pc_speaker::operator=(pc_speaker&& other) noexcept {
+        // A speaker is registered while it holds a stream, so the registration follows the
+        // stream: drop it, move, and register again if a stream came.
+        if (this != &other) {
+            if (auto* ss = maybe_sound_system()) {
+                ss->unregister_speaker(this);
+            }
+            m_stream = std::move(other.m_stream);
+            if (m_stream) {
+                if (auto* ss = maybe_sound_system()) {
+                    ss->register_speaker(this);
+                }
+            }
+        }
+        return *this;
+    }
+
+    void pc_speaker::apply_group_volume(float group) {
+        if (m_stream) {
+            m_stream->set_volume(group);
+        }
+    }
 
     void pc_speaker::play() {
         if (m_stream) {
-            // Apply the sfx group volume for the PC speaker stream
-            auto* ss = maybe_sound_system();
-            m_stream->set_volume(ss ? ss->sfx_volume() : 1.0f);
+            m_stream->set_volume(sfx_group_volume());
             m_stream->play();
         }
     }
@@ -43,6 +85,8 @@ namespace neutrino {
 
     void pc_speaker::stop() {
         if (m_stream) {
+            // The queue first, so the audio thread starts no queued tone after the cut.
+            m_stream->clear_queue();
             m_stream->stop();
         }
     }
@@ -73,6 +117,7 @@ namespace neutrino {
 
     bool pc_speaker::play_mml(const std::string& mml, bool strict) {
         if (m_stream) {
+            m_stream->set_volume(sfx_group_volume());
             return m_stream->play_mml(mml, strict);
         }
         return false;
