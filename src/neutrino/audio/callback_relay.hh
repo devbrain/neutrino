@@ -7,6 +7,10 @@
 // only bumps a lock-free counter here; sound_system drains the counters during the app's
 // per-frame update and invokes the consumer's std::function on the main thread.
 //
+// A consumer callback may replace a callback, or create or destroy owners, the one it belongs to
+// included. So the pump calls a copy of each callback, taken before the first one runs, reads no
+// owner once its callbacks have started, and walks copies of the owner registries.
+//
 // The relay is owned by shared_ptr and captured into the musac callback by shared_ptr, so a
 // stream (and its owning wrapper) destroyed mid-flight can't leave the audio thread writing
 // through a dangling pointer: the in-flight callback keeps the relay alive.
@@ -41,19 +45,14 @@ namespace neutrino::audio_detail {
         });
     }
 
-    /// Drain @p relay->finished on the main thread, invoking @p cb once per pending finish.
-    inline void drain_finished(callback_relay& relay, const std::function<void()>& cb) {
-        const unsigned n = relay.finished.exchange(0, std::memory_order_relaxed);
-        if (cb) {
-            for (unsigned i = 0; i < n; ++i) {
-                cb();
-            }
-        }
+    /// Take the count @p counter holds, on the main thread, and leave it zero.
+    [[nodiscard]] inline unsigned take(std::atomic<unsigned>& counter) {
+        return counter.exchange(0, std::memory_order_relaxed);
     }
 
-    /// Drain @p relay->looped on the main thread, invoking @p cb once per pending loop.
-    inline void drain_looped(callback_relay& relay, const std::function<void()>& cb) {
-        const unsigned n = relay.looped.exchange(0, std::memory_order_relaxed);
+    /// Call @p cb @p n times, on the main thread; an empty @p cb is not called. The callers pass
+    /// a local copy of the owner's callback: a call may replace that callback or destroy its owner.
+    inline void call_times(const std::function<void()>& cb, unsigned n) {
         if (cb) {
             for (unsigned i = 0; i < n; ++i) {
                 cb();

@@ -210,16 +210,31 @@ namespace neutrino {
 
     void sound_system::dispatch_callbacks() {
         // All on the main thread: drain the lock-free relay counters the audio thread bumped
-        // and fire each owner's consumer callback. Registries only mutate on this thread too.
-        for (auto* music : m_musics) {
-            music->dispatch_pending();
+        // and fire each owner's consumer callback. Registries only mutate on this thread too,
+        // but a callback may create or destroy owners, so the owners are walked in a copy of
+        // each registry, and one that an earlier callback destroyed is skipped.
+        m_dispatch_musics.assign(m_musics.begin(), m_musics.end());
+        for (auto* music : m_dispatch_musics) {
+            if (std::find(m_musics.begin(), m_musics.end(), music) != m_musics.end()) {
+                music->dispatch_pending();
+            }
         }
-        for (auto* effect : m_effects) {
-            effect->dispatch_pending();
+        m_dispatch_effects.assign(m_effects.begin(), m_effects.end());
+        for (auto* effect : m_dispatch_effects) {
+            if (std::find(m_effects.begin(), m_effects.end(), effect) != m_effects.end()) {
+                effect->dispatch_pending();
+            }
         }
         if (m_slot_relay) {
-            audio_detail::drain_finished(*m_slot_relay, m_on_music_finished);
-            audio_detail::drain_looped(*m_slot_relay, m_on_music_looped);
+            const unsigned finished = audio_detail::take(m_slot_relay->finished);
+            const unsigned looped = audio_detail::take(m_slot_relay->looped);
+            if (finished > 0 || looped > 0) {
+                // Copies, taken before either runs: a callback may replace them.
+                const std::function<void()> on_finished = m_on_music_finished;
+                const std::function<void()> on_looped = m_on_music_looped;
+                audio_detail::call_times(on_finished, finished);
+                audio_detail::call_times(on_looped, looped);
+            }
         }
     }
 

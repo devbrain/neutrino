@@ -99,6 +99,9 @@ namespace neutrino {
 
             std::vector <sound_effect*> m_effects;
             std::vector <music_stream*> m_musics;
+            // The registries as dispatch_callbacks found them, kept so a frame allocates nothing.
+            std::vector <sound_effect*> m_dispatch_effects;
+            std::vector <music_stream*> m_dispatch_musics;
             std::vector <std::string>   m_codec_ids; // see claim_codec_id
 
             // Finish/loop relay + consumer callbacks for the music slot (m_music_slot).

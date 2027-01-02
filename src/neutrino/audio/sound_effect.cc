@@ -343,6 +343,12 @@ namespace neutrino {
         if (!m_relay) {
             return;
         }
-        audio_detail::drain_finished(*m_relay, m_on_finished);
+        const unsigned finished = audio_detail::take(m_relay->finished);
+        if (finished == 0) {
+            return;
+        }
+        // A copy: the callback may replace it or destroy this effect.
+        const std::function<void()> on_finished = m_on_finished;
+        audio_detail::call_times(on_finished, finished);
     }
 }

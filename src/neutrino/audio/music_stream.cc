@@ -147,7 +147,15 @@ namespace neutrino {
         if (!m_relay) {
             return;
         }
-        audio_detail::drain_finished(*m_relay, m_on_finished);
-        audio_detail::drain_looped(*m_relay, m_on_looped);
+        const unsigned finished = audio_detail::take(m_relay->finished);
+        const unsigned looped = audio_detail::take(m_relay->looped);
+        if (finished == 0 && looped == 0) {
+            return;
+        }
+        // Copies, taken before either runs: a callback may replace them or destroy this stream.
+        const std::function<void()> on_finished = m_on_finished;
+        const std::function<void()> on_looped = m_on_looped;
+        audio_detail::call_times(on_finished, finished);
+        audio_detail::call_times(on_looped, looped);
     }
 }

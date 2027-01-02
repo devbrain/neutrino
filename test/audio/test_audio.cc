@@ -8,6 +8,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -194,6 +195,83 @@ TEST_SUITE("neutrino::audio") {
             sfx.play();
             CHECK(pump_until([&] { return finished > 0; }));
             CHECK(finished >= 1);
+        }
+    }
+
+    // A callback may change anything on the main thread, the audio owners included: it may
+    // replace callbacks, destroy its own owner or another, and create owners, which changes the
+    // registries the dispatch walks.
+    TEST_CASE("a finish callback may replace callbacks, and destroy and create owners") {
+        neutrino::test::test_application test_app("Audio callback changes test");
+        REQUIRE(neutrino::audio_active());
+
+        const auto wav = make_test_wav();
+        auto pump_until = [&](auto pred) {
+            for (int i = 0; i < 400 && !pred(); ++i) {
+                test_app.iterate();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return pred();
+        };
+        auto pump = [&](int frames) {
+            for (int i = 0; i < frames; ++i) {
+                test_app.iterate();
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        };
+
+        SUBCASE("the music slot's callback clears itself") {
+            int finished = 0;
+            neutrino::on_music_finished([&] {
+                ++finished;
+                neutrino::on_music_finished({});
+            });
+            std::istringstream in(wav);
+            neutrino::play_music(in, /*loop=*/false);
+            CHECK(pump_until([&] { return finished > 0; }));
+            CHECK(finished == 1);
+        }
+
+        SUBCASE("a music stream's callback destroys the stream") {
+            int finished = 0;
+            std::istringstream in(wav);
+            std::optional <neutrino::music_stream> music{neutrino::load_music(in)};
+            music->on_finished([&] {
+                ++finished;
+                music.reset();
+            });
+            music->on_looped([&] { FAIL("a track that does not loop never loops"); });
+            music->play(/*loop=*/false);
+            CHECK(pump_until([&] { return !music.has_value(); }));
+            CHECK(finished == 1);
+        }
+
+        SUBCASE("an effect's callback destroys both effects and loads music") {
+            std::istringstream in1(wav);
+            std::istringstream in2(wav);
+            std::istringstream in3(wav);
+            std::optional <neutrino::sound_effect> first{neutrino::load_sfx(in1)};
+            std::optional <neutrino::sound_effect> second{neutrino::load_sfx(in2)};
+            std::optional <neutrino::music_stream> loaded;
+            int finished = 0;
+            auto on_end = [&] {
+                ++finished;
+                first.reset();  // this callback's own owner, or the other one
+                second.reset();
+                if (!loaded) {
+                    loaded.emplace(neutrino::load_music(in3)); // a new owner, mid-dispatch
+                }
+            };
+            first->on_finished(on_end);
+            second->on_finished(on_end);
+            first->play();
+            second->play();
+            CHECK(pump_until([&] { return finished > 0; }));
+            pump(10); // later frames walk the changed registries
+            CHECK(finished >= 1);
+            CHECK_FALSE(first.has_value());
+            CHECK_FALSE(second.has_value());
+            CHECK(loaded.has_value());
         }
     }
 
