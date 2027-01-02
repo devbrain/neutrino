@@ -111,7 +111,9 @@ shared build infrastructure namespaces options per component, and this component
 |---|---|---|
 | `NEUTRINO_NEUTRINO_BUILD_TESTS` | `ON` when top-level | Builds `neutrino_tests` |
 | `NEUTRINO_NEUTRINO_BUILD_EXAMPLES` | `ON` when top-level | Builds the example programs |
-| `NEUTRINO_NEUTRINO_BUILD_TUTORIALS` | `ON` | Builds the [tutorial](../tutorial/index.md) programs |
+| `NEUTRINO_NEUTRINO_BUILD_TUTORIALS` | `ON` when top-level | Builds the [tutorial](../tutorial/index.md) programs |
+| `NEUTRINO_NEUTRINO_BUILD_GAMES` | `ON` when top-level | Builds IT, KE and Luxor, including their tools and tests |
+| `NEUTRINO_NEUTRINO_BUILD_DEMOSCENE` | `ON` when top-level | Builds the demoscene gallery (requires the UI) |
 | `NEUTRINO_NEUTRINO_ENABLE_UI` | `ON` | Builds the [UI](../concepts/ui.md) (lib_nuklearpp); the tutorials' launchers (the drawing parts and the How-to recipes) and the demoscene gallery need it |
 | `NEUTRINO_NEUTRINO_BUILD_DOCS` | `OFF` | Adds the `neutrino_api_docs` target, the Doxygen API reference (needs Doxygen) |
 | `NEUTRINO_NEUTRINO_BUILD_SHARED` | `OFF`, or `BUILD_SHARED_LIBS` when that is set | Shared instead of static library |
@@ -121,11 +123,9 @@ The shared build infrastructure defines two more options for every component,
 `NEUTRINO_NEUTRINO_BUILD_BENCHMARKS` and `NEUTRINO_NEUTRINO_INSTALL`. Neutrino has no benchmarks
 and no install rules, so neither changes anything.
 
-`BUILD_TESTS` and `BUILD_EXAMPLES` are `ON` only when Neutrino is the top-level project and not
-cross-compiled; consumed as a subproject they are `OFF`, and setting them has no effect. `BUILD_TUTORIALS` stays `ON`, and the games and the demoscene gallery are always part
-of the build: Luxor's build also fetches doctest and makes its own test program. Adding Neutrino
-to your own project therefore adds their targets too; turn the tutorials off, and build your own
-target (`cmake --build build --target my_game`) to leave the rest unbuilt.
+Tests, examples, tutorials, games and the demoscene gallery default to `ON` in a native
+standalone build. When you cross-compile or add Neutrino to another project, all five
+options stay `OFF` even if the parent sets them to `ON`.
 
 For a faster build, turn off what you are not using:
 
@@ -133,7 +133,9 @@ For a faster build, turn off what you are not using:
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
   -DNEUTRINO_NEUTRINO_BUILD_TESTS=OFF \
   -DNEUTRINO_NEUTRINO_BUILD_EXAMPLES=OFF \
-  -DNEUTRINO_NEUTRINO_BUILD_TUTORIALS=OFF
+  -DNEUTRINO_NEUTRINO_BUILD_TUTORIALS=OFF \
+  -DNEUTRINO_NEUTRINO_BUILD_GAMES=OFF \
+  -DNEUTRINO_NEUTRINO_BUILD_DEMOSCENE=OFF
 ```
 
 ### The API reference
@@ -151,14 +153,20 @@ at `/api/`, so publishing the site takes a copy of them at its `api/` folder, as
 
 ## Using Neutrino in your own project
 
-Add it as a subdirectory and link the `neutrino` target:
+If your project already includes `NeutrinoInit` from
+[neutrino-cmake](https://github.com/devbrain/neutrino-cmake), use the engine recipe.
 
 ```cmake
-add_subdirectory(neutrino)
+include("${NEUTRINO_CMAKE_DIR}/deps/neutrino.cmake")
+neutrino_fetch_neutrino()
 
 add_executable(my_game main.cc)
-target_link_libraries(my_game PRIVATE neutrino)
+target_link_libraries(my_game PRIVATE neutrino::neutrino)
 ```
+
+For a local checkout, pass `-DFETCHCONTENT_SOURCE_DIR_NEUTRINO=/absolute/path/to/neutrino`
+when configuring. You can also replace the first two lines with `add_subdirectory(neutrino)`
+if the engine is in a `neutrino/` folder under your project.
 
 Linking the target brings its include directories and its C++20 requirement with it — you do not
 need to set the standard or spell out include paths yourself.

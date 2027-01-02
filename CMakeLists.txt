@@ -30,10 +30,16 @@ include(NeutrinoInit)
 # ============================================================================
 
 neutrino_define_library_options(neutrino)
-option(
-    NEUTRINO_NEUTRINO_BUILD_TUTORIALS
-    "Build tutorial programs"
-    ON)
+neutrino_is_top_level(_is_top_level)
+
+# Like tests and examples, these programs are only built in a native standalone build.
+cmake_dependent_option(NEUTRINO_NEUTRINO_BUILD_TUTORIALS
+    "Build tutorial programs" ON "_is_top_level;NEUTRINO_RUNTIME_TOOLS_AVAILABLE" OFF)
+cmake_dependent_option(NEUTRINO_NEUTRINO_BUILD_GAMES
+    "Build the bundled games" ON "_is_top_level;NEUTRINO_RUNTIME_TOOLS_AVAILABLE" OFF)
+cmake_dependent_option(NEUTRINO_NEUTRINO_BUILD_DEMOSCENE
+    "Build the demoscene gallery" ON "_is_top_level;NEUTRINO_RUNTIME_TOOLS_AVAILABLE" OFF)
+
 neutrino_option(
     NEUTRINO_NEUTRINO_TMX_ENABLE_ZSTD
     "Enable zstd-compressed TMX data support"
@@ -157,9 +163,13 @@ if(NEUTRINO_NEUTRINO_BUILD_TUTORIALS)
     add_subdirectory(tutorials)
 endif()
 
+if(NEUTRINO_NEUTRINO_BUILD_GAMES)
+    add_subdirectory(games)
+endif()
 
-add_subdirectory(games)
-add_subdirectory(demos)
+if(NEUTRINO_NEUTRINO_BUILD_DEMOSCENE)
+    add_subdirectory(demos)
+endif()
 
 # ============================================================================
 # The API reference
@@ -194,7 +204,6 @@ endif()
 # Summary
 # ============================================================================
 
-neutrino_is_top_level(_is_top_level)
 if(_is_top_level)
     neutrino_print_options(neutrino)
 endif()
