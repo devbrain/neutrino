@@ -32,7 +32,7 @@ namespace neutrino {
         auto folder = sdlpp::filesystem::get_base_path();
         if (!folder) {
             const std::string& reason = folder.error();
-            THROW_RUNTIME("Cannot find the program's folder: ",
+            THROW_RUNTIME("Cannot find the program's folder:",
                           reason.empty() ? std::string("the platform gives no reason") : reason);
         }
         return detail::without_trailing_separator(std::move(*folder));
