@@ -1,7 +1,7 @@
 # Coordinate spaces — plan
 
-*Status: plan, agreed 2026-11-21 (render_model.md R40). Phase 1 implemented in lib_sdlpp
-(2026-11-21, not committed); phases 2 to 5 to do.*
+*Status: plan, agreed 2026-11-21 (render_model.md R40). Built in lib_sdlpp: phase 1
+(2026-11-21) and phase 3's vertex (2026-11-22). Phases 2 to 5 are not started.*
 
 Every coordinate in the public API of lib_sdlpp and neutrino gets a space and a kind, and
 crossing from one space to another is a named call. This document defines the spaces,

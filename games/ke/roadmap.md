@@ -573,7 +573,7 @@ already ships. Worth a KE-side cleanup independent of the roadmap above:
 
 - **Sprites and instances replaced the hand registration.** KE hand-registered
   animations and stored raw `sprite_state_id` in its model. RM2 step 4
-  (`docs/sprite_layer_plan.md`) moved them to `sprite` objects and `sprite_instance`
+  (`docs/archive/sprite_layer_plan.md`) moved them to `sprite` objects and `sprite_instance`
   values, which need no unregistering.
 - **Constructor injection** already resolves the asset publish/clear fragility (#12)
   without any engine change.

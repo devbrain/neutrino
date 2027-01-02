@@ -1,6 +1,8 @@
 # Painter — how neutrino draws
 
-Status: **draft for discussion.** Written 2026-11-04 as a deferred design that recorded and
+Status: **the design record behind the painter.** The painter is built from it, and
+[`painter.md`](painter.md) states its contract. §11 keeps O7, O8, O11, O13 and O15 open, and
+§14 gives the state of each milestone. Written 2026-11-04 as a deferred design that recorded and
 sorted paint commands; **rewritten 2026-11-09** around an immediate painter that draws into
 declared layer textures; **2026-11-10** adds the compositor (§5.4), palette animation
 (§6.2), scenes that own their layers and draw onto a scene canvas (§5.4, §5.6, §5.7), and the
@@ -11,7 +13,7 @@ separates what is agreed from what is only proposed and what is still open; the 
 is not finished. Nothing here is implemented beyond what §10 lists as existing. The
 agreed design, without the reasoning trail, is the implementation guide
 [`painter.md`](painter.md). Companion documents: [`images_atlases_sprites.md`](images_atlases_sprites.md)
-(atlas vocabulary), [`sprite_layer_plan.md`](sprite_layer_plan.md) (P3.7 — sprites, RM2:
+(atlas vocabulary), [`sprite_layer_plan.md`](archive/sprite_layer_plan.md) (P3.7 — sprites, RM2:
 atlases, sprite objects and instances drawn through the painter) and [`font_plan.md`](font_plan.md) (text).
 
 ---
@@ -2779,7 +2781,7 @@ earlier on 2026-11-09 are superseded by the immediate model. The numbers are reu
   - a change during a transition queued, or refused;
   - easing: linear only for now; a field can be added later without breaking code.
 - **R62 — Sprites and the camera** (2026-12-17; RM2, painter.md §2.20,
-  [`sprite_layer_plan.md`](sprite_layer_plan.md) S1–S19). The user reopened the sprite plan
+  [`sprite_layer_plan.md`](archive/sprite_layer_plan.md) S1–S19). The user reopened the sprite plan
   of 2026-11-03/04 (D1–D18), which predated the painter, and set the model:
   1. build atlases on the CPU;
   2. upload them;
@@ -3148,7 +3150,9 @@ RM8 Nuklear), so references from `font_plan.md` and `sprite_layer_plan.md` stay 
   user with the roadmap's P3.5 (`palette_canvas`, `neutrino_ergonomics_roadmap.md` §3.5) into
   one item. *Settled 2026-12-26* by the user: INDEX8 on the GPU, with no CPU lookup (§6.2).
   The spike ran the same day. Texture palette support starts in lib_sdlpp; neutrino's open
-  questions are listed in §6.2. Not started.
+  questions are listed in §6.2. *Status 2027-01-02:* the canvas half is built: an indexed
+  canvas is an INDEX8 streaming texture over its palette (2026-12-26). The atlas half is not
+  started.
 - **RM10 — The pinned scene.** `pin_scene` / `unpin_scene` and the slot in
   `scenes_manager`; pausing by change of state (of the stack and the slot; flags are fixed,
   R55); `passes_input`; resize notices to the pinned scene (§5.7). *Status 2026-11-14:* done —

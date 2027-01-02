@@ -7,8 +7,8 @@ with `SIMPLEX_MAIN` as its entry point. Sections 2 and 3.5 describe that runtime
 and its input contract. Simplex is for rapid prototyping and is meant to be dead simple, like
 BGI or the old DOS VGA libraries: a program draws on one screen of CPU pixels with the
 application's own calls, 256 colours with the VGA palette unless it asks for true colour
-(sections 3.1 and 3.4, decided 2026-12-26). The example programs other than the starfield
-remain proposed work.
+(sections 3.1 and 3.4, decided 2026-12-26). The starfield (section 6.1) and the
+oldschool intro (section 6.5) are built; the other programs of section 6 remain proposed work.
 This document called the facade Playground until 2026-12-20, when the user named it
 Simplex. "SDL++ Simplex" below is the older SDL++ module of that name, now retired
 (section 5.3).

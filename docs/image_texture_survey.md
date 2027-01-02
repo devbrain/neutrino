@@ -6,7 +6,8 @@ loading, and what neutrino could take from both. Engines read: Godot 4, Unity 6,
 (and Cocos Creator 3.8), libGDX, SFML 3, raylib 5.5 / master, ClanLib 4. Sources are the
 official docs and the engines' sources; the links are in §7.
 
-**Status: every proposal in §5 is proposed** — nothing here is decided. The vocabulary and the
+**Status: a survey.** §5's proposals were not decided as a set. One was settled later:
+palettised textures (§5.3, item 5), decided on 2026-12-26 and built for the indexed canvas. The vocabulary and the
 pipeline stay those of [`images_atlases_sprites.md`](images_atlases_sprites.md); device reset
 stays as decided in [`render_model.md`](render_model.md) §8.3.
 

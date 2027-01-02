@@ -4,7 +4,7 @@ Status: **Phases 1–13 done — feature complete** (backlog items in §5 remain
 Owner: igor
 Last updated: 2026-07-09
 
-> **Paths.** The phases keep the file names they had when they were done; the video module was laid out in layers on 2026-12-04 ([`video_module.md`](video_module.md)): `draw.hh` was split into `painter/primitives.hh`, `painter/draw_texture.hh`, `painter/draw_picture.hh` and `sprite/draw_sprite.hh` (umbrella `video/painter.hh`), `globals.hh` became `device.hh`, `sprites.hh` became `sprite.hh`, and `geometry_types.hh` moved to `include/neutrino/`.
+> **Paths.** The phases keep the file names they had when they were done; the video module was laid out in layers on 2026-12-04 ([`video_module.md`](../video_module.md)): `draw.hh` was split into `painter/primitives.hh`, `painter/draw_texture.hh`, `painter/draw_picture.hh` and `sprite/draw_sprite.hh` (umbrella `video/painter.hh`), `globals.hh` became `device.hh`, `sprites.hh` became `sprite.hh`, and `geometry_types.hh` moved to `include/neutrino/`.
 
 This document specifies how a loaded `world` (from the TMX loader today, LDtk
 later) is turned into drawable sprite resources and rendered, with a resource

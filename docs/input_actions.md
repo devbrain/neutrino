@@ -6,6 +6,8 @@ Modelled on brix's `hot_key` / `events_manager` (without its bugs: see the card)
 documented on the website's input page (`website/docs/concepts/input.md`, §Actions); this
 file records the design and how it is built.
 
+Status: **built** (2026-11-26).
+
 ## Public API
 
 | Header | What |

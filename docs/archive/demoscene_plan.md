@@ -1,8 +1,9 @@
 # Demoscene gallery: completeness plan
 
-Status: **agreed**, 2026-12-28. The user answered every question (§11).
+Status: **agreed**, 2026-12-28. The user answered every question (§11). Every milestone, M0
+to M8, is done (2026-12-29).
 
-Since 2026-12-30 the code is laid out by concept, as `docs/demoscene_unification_plan.md`
+Since 2026-12-30 the code is laid out by concept, as `docs/archive/demoscene_unification_plan.md`
 describes and the gallery's README (§5, "How a Port Is Written") shows. The names below are
 those of the time: the bases `mode13h_program`, `retro_program` and `oldskewlish_program` are
 `screen_effect` on a display (`mode_13h`, `retro_320x240`, `oldskewlish_x86`, ...);

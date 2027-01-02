@@ -1619,7 +1619,7 @@ transition inner = crossfade{};        // a game's own transition can draw throu
 ### 2.20 Sprites and the camera
 
 RM2, designed with the user 2026-12-17 (render_model.md R62). The sprite design, with its
-reasons, is [`sprite_layer_plan.md`](sprite_layer_plan.md) (S1–S19). This section is the
+reasons, is [`sprite_layer_plan.md`](archive/sprite_layer_plan.md) (S1–S19). This section is the
 contract.
 
 **Atlases** (`video/atlas/`):
@@ -2704,7 +2704,8 @@ RM1 ──► RM2 ──► RM11
  └────► RM6 ──► RM7 ──► RM8 (also needs RM3)
 
 RM9:  independent (atlases only; one item with the roadmap's P3.5 palette canvas since
-      2026-12-21; not started, render_model.md §14)
+      2026-12-21; the canvas half built 2026-12-26, the atlas half not started,
+      render_model.md §14)
 RM10: independent (scene manager only)
 RM12: independent (the window leaves the public API)
 ```
@@ -2916,7 +2917,7 @@ follow-ups outside RM10. *Met 2026-12-08: RM10 is done.*
 
 Sprites redone on atlases and the painter, the camera as painter state, and the old sprite
 layer deleted. *Designed 2026-12-17* with the user (§2.20, render_model.md R62,
-[`sprite_layer_plan.md`](sprite_layer_plan.md) S1–S19). It was "World and sprites on the
+[`sprite_layer_plan.md`](archive/sprite_layer_plan.md) S1–S19). It was "World and sprites on the
 painter"; the user split the maps off into RM11, to be taken up in their turn. Of the
 questions RM2 held:
 - where the camera is applied (O4) is answered: painter state, the position's type deciding;
@@ -3534,7 +3535,7 @@ application's.
 
 - [`render_model.md`](render_model.md) — the design record behind this guide.
 - [`font_plan.md`](font_plan.md) — text (RM7);
-  [`sprite_layer_plan.md`](sprite_layer_plan.md) — sprites (RM2);
+  [`sprite_layer_plan.md`](archive/sprite_layer_plan.md) — sprites (RM2);
   [`images_atlases_sprites.md`](images_atlases_sprites.md) — atlas
   vocabulary.
 - SDL 3.4 source (`cmake-build-*/_deps/sdl3-src/src/`):

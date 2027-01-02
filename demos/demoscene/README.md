@@ -697,6 +697,8 @@ cmake --build cmake-build-debug --target neutrino_demo_demoscene
 
 - **Original Pascal/ASM Source Codes:** Bas van Gaalen (`2:285/213.8`), Jeroen Bouwens, Sven van Heel, and the 1990s demoscene community.
 - **Ported C/C++ Effects:** Johan Gardhage (*retro-demoeffects*) and Pierre-Jean Turpeau (*oldskewlish*), both under the MIT licence; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the cards and the licence texts.
+- **Reading beside the sources:** `reference/denthor-asphyxia.txt` is Denthor's VGA trainer
+  (Grant Smith of ASPHYXIA, parts 1 to 21): tutorials in Pascal on mode 13h graphics.
 - **C++20 Engine:** The Neutrino Game Engine team.
 - **Mathematical Foundations:** The `euler` mathematical library.
 - **Ideas for the gallery's own effects:** Secret (Snow), Micky Handoko and Jou-Nan Chen (Line Art) and Jason Trowbridge (Fractal Plasma); those effects are written anew and use none of their code.

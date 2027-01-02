@@ -8,6 +8,9 @@ archives are kept in `~/games/paspago/` (`graph/`, `anim/`, `tut/`, `docs/`, as 
 them), beside `~/games/bas/`; the survey reports, the font report and the glyph sheets in
 `~/games/paspago/notes/`.
 
+Status: **done.** Every port of §7 is done, the last on 2027-01-01, and the fonts of §5 ship
+as onyx_font built-ins since 2027-01-02.
+
 Decided by the user, 2026-12-30, as the unification plan was finished:
 - **§1, GFXFX2: left as it is.** The notice and the 25 ports stay unchanged.
 - **§5, 1, xlib: the decoder and the fonts.** An XLIB font decoder in onyx_font, and the nine

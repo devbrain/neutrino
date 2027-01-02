@@ -2,8 +2,8 @@
 
 Status: **designed with the user 2026-12-17; done 2026-12-19 with step 6.** The world
 renderer's port (S17) and the old layer it draws with moved to RM11. Decision record:
-[`render_model.md`](render_model.md) R62. Public contract and steps:
-[`painter.md`](painter.md) §2.20 and RM2. Trello: **[P3.7]**.
+[`render_model.md`](../render_model.md) R62. Public contract and steps:
+[`painter.md`](../painter.md) §2.20 and RM2. Trello: **[P3.7]**.
 
 This plan replaces the one written on 2026-11-03/04, whose decisions D1–D18 predated the
 painter. The user reopened them on 2026-12-17, and the old plan is in git.

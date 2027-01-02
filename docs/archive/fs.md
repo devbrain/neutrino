@@ -6,7 +6,7 @@ reads its data folder through it, and `assets_design.md` records it.** This guid
 data: the model, every public type and method, the rules they follow, worked use cases,
 compatibility with warlords, the way libvfs fits in later, the files, the tests and the steps.
 The wider asset plan (typed loaders, caches, asset groups, background loading) stays in
-[`assets_design.md`](assets_design.md); this layer is its bottom floor.
+[`assets_design.md`](../assets_design.md); this layer is its bottom floor.
 
 Sections 1–10 follow the decisions listed in §2.3; §11 records how the open questions closed.
 
@@ -138,7 +138,7 @@ on 2026-12-25.
 | F28 | `seekg` past the end fails (failbit) for every source (was Q9) |
 | F29 | `directory::from(source)` lists at once, as `directory::open(root)` (was Q10) |
 | F30 | A Windows name holding a lone surrogate is kept in its three-byte form and folded byte by byte, so it stays listed and opens (was Q11) |
-| F31 | File names: this guide `docs/fs.md`; the internal shared state `src/neutrino/fs/folder.*`; the folding and the path and wide-string conversions `src/neutrino/utils/encoding.*`, in `neutrino::utils` (was Q12; revised 2026-12-24: the folding was `src/neutrino/fs/fold.*`) |
+| F31 | File names: this guide `docs/archive/fs.md`; the internal shared state `src/neutrino/fs/folder.*`; the folding and the path and wide-string conversions `src/neutrino/utils/encoding.*`, in `neutrino::utils` (was Q12; revised 2026-12-24: the folding was `src/neutrino/fs/fold.*`) |
 | F32 | Paths are cleaned and canonized inside the layer, requests and listed names alike: split at `/` and `\`, empty parts and `.` dropped, `..` a step back, a part's trailing `.` dropped (DOS; every one of them since F37). A request climbing above its folder names nothing; a listed name of several parts becomes folders, merged with real ones of the same folded name; a listed name climbing above its folder is left out with a warning. No Unicode normalisation (was Q13; revised 2026-12-24 by F37: one final `.` was dropped) |
 | F33 | The disk and memory sources are inside neutrino (`neutrino::detail`), not public: `directory::open(root)` is the way to a disk folder, `directory::make()` (F34) to a memory tree. `directory_source` stays public for the games' own sources. A factory giving games the disk source itself, to wrap in a source of their own, can come when a game needs one |
 | F34 | A memory tree: `directory::make()` gives a `directory::builder`, `name_pattern::make()`'s shape; `add_subdirectory(name, builder)` takes a builder, and `build()` gives the `directory`, so game code holds no smart pointer for it (F9) |
@@ -1152,6 +1152,6 @@ and the choices made while building the handles were agreed as F36. A lazy file 
   `SDL_IOStream` for every loader).
 - libvfs: `~/proj/ares/vfs/include/vfs/` (`io.hh`, `directory_iterator.hh`, `stats.hh`,
   `system.hh`, `archive.hh`).
-- neutrino: [`assets_design.md`](assets_design.md), `include/neutrino/user_storage.hh`,
+- neutrino: [`assets_design.md`](../assets_design.md), `include/neutrino/user_storage.hh`,
   `test/check_sdlpp_seal.cmake`.
 - utf8proc: <https://github.com/JuliaStrings/utf8proc>, `utf8proc_map`, `UTF8PROC_CASEFOLD`.

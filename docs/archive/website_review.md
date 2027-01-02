@@ -172,7 +172,7 @@ Steps 2 and 3 compile, but their `asset_path` differs from the programs' (change
 Each absence was confirmed with grep over website/docs. The likely home is in brackets.
 1. The CPU canvas: `lock` / `WITH_PIXELS`, `bind` / `WITH_TARGET(canvas)`, `present`, pixel modes [a new concepts/drawing page beside pictures-and-textures].
 2. Palettes: `ega/vga/cga_palette`, `palette_builder`, `from_vga6`, `load_palette` [colour-and-blending or the canvas page].
-3. The file layer `fs/`: `directory::open` / `make()` / `builder`, `file`, `file_stream`, `name_pattern`, `match` (docs/fs.md is the guide in the repo) [a new concept page beside player-files].
+3. The file layer `fs/`: `directory::open` / `make()` / `builder`, `file`, `file_stream`, `name_pattern`, `match` (docs/archive/fs.md is the guide in the repo) [a new concept page beside player-files].
 4. `program_folder()` [player-files or the build page, and steps 2-3].
 5. Simplex: its CPU screen, palette calls, `set_true_color`, `set_fullscreen` / `set_vsync` / `set_scale`, pixel modes; only passing mentions in input.md and window-and-renderer-coordinates.md [its own concept page and a tutorial track for tutorials/simplex].
 6. `frame_rate()`, `is_window_focused()`, `on_close_requested()`, `arguments()`, the gamepad connected / disconnected hooks [window-and-pointer, the-frame].

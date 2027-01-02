@@ -2,9 +2,9 @@
 
 Status: **draft, low priority** (written 2026-11-04, facts updated 2026-12-24). Nothing here
 is scheduled. The painter ([`render_model.md`](render_model.md)), fonts
-([`font_plan.md`](font_plan.md)) and sprites ([`sprite_layer_plan.md`](sprite_layer_plan.md)),
+([`font_plan.md`](font_plan.md)) and sprites ([`sprite_layer_plan.md`](archive/sprite_layer_plan.md)),
 which came first, are built. So is this plan's bottom floor, the file layer for original game
-data ([`fs.md`](fs.md), built 2026-12-24): folders looked up as DOS does, streams, name
+data ([`fs.md`](archive/fs.md), built 2026-12-24): folders looked up as DOS does, streams, name
 patterns, sources. This document records the findings so that the rest of the asset layer is
 not painted into a corner.
 
@@ -287,7 +287,7 @@ AS1 waits for `vfs_source`.
 
 ## 8. Relation to the other plans
 
-- **The file layer** ([`fs.md`](fs.md), built 2026-12-24): the bottom floor of this plan —
+- **The file layer** ([`fs.md`](archive/fs.md), built 2026-12-24): the bottom floor of this plan —
   folders of original data looked up as DOS does, `file_stream`, name patterns, and sources
   (the disk, memory trees, the games' own, libvfs later). Typed loaders, caches, groups and
   background loading build on it; background loading (AS6) decides what threads it needs
@@ -307,7 +307,7 @@ AS1 waits for `vfs_source`.
 - J. Gregory, *Game Engine Architecture*, 3rd ed., ch. 7: §7.1 file system, §7.2.1
   offline resource management, §7.2.2 runtime resource management (registry, lifetime,
   memory, composite resources, cross-references, post-load initialisation).
-- neutrino: [`fs.md`](fs.md), the file layer's guide.
+- neutrino: [`fs.md`](archive/fs.md), the file layer's guide.
 - libvfs: `~/proj/ares/vfs` (`include/vfs/*.hh`, `include/vfs/api/vfs_module.h`,
   `src/extra/*`).
 - SDL3: `SDL_iostream.h`, `SDL_storage.h`, `SDL_asyncio.h`, `SDL_filesystem.h`.

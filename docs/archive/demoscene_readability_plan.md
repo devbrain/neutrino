@@ -23,7 +23,7 @@ against the code; the rest are the reviews' and get checked in their step.
 
 ## 1. Already decided (recap)
 
-From `docs/demoscene_unification_plan.md` unless said otherwise:
+From `docs/archive/demoscene_unification_plan.md` unless said otherwise:
 
 - **U1: the ports' frames stay exact.** Every port hash stays; the reference runs cannot be
   repeated. Every rename and move below is frame-neutral, and the tests prove it.

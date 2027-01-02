@@ -11,7 +11,7 @@ It describes the **target** vocabulary agreed during P3.6 (see
 through that table.
 
 The **sprite layer** (everything after GPU upload) is redone in RM2: the design is
-[`sprite_layer_plan.md`](sprite_layer_plan.md). Sections 3.5–3.8 describe the old sprite
+[`sprite_layer_plan.md`](archive/sprite_layer_plan.md). Sections 3.5–3.8 describe the old sprite
 types the world's tile renderer still draws with; they go with the world's refactor (RM11).
 
 ---
@@ -54,7 +54,7 @@ page textures, placements and pivots under that same id, so every address taken 
 loading becomes drawable. The `atlas` it returns is an owner, as a `font` is: the pictures
 are released when it goes.
 
-The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](sprite_layer_plan.md)). The
+The sprite half of the diagram is redone in RM2 ([`sprite_layer_plan.md`](archive/sprite_layer_plan.md)). The
 world's tile renderer still draws through the old layer, `sprite_sheet` / `sprite_visual` /
 `sprite_animation` / `sprite_state`: `world_tileset` → `build_bundle` → `tileset_bundle`,
 cached by `resource_cache`. The bundle owns the registered ids. The old layer lives in
@@ -366,39 +366,39 @@ many pictures of one sheet slices it first.
 
 ## 7. Renames (current → target)
 
-Status: **done** = in the working tree, **planned** = agreed, not yet applied,
+Status: **done** = in the code, **planned** = agreed, not yet applied,
 **proposed** = needs a decision.
 
 | Current | Target | Status |
 |---|---|---|
-| `video/sprite/{bitmask,atlas_packer,cpu_texture_atlas}.hh` | `video/atlas/{bitmask,atlas_packer,image_atlas}.hh` | done (uncommitted) |
-| `cpu_texture_atlas` → `image_atlas` (one page) | `image_atlas`: a list of pictures over **all pages** | done (uncommitted) |
-| `packed_atlas`, `frame_ref`, `locate` | merged into `image_atlas` (`placements[i].page`, private) | done (uncommitted) |
+| `video/sprite/{bitmask,atlas_packer,cpu_texture_atlas}.hh` | `video/atlas/{bitmask,atlas_packer,image_atlas}.hh` | done |
+| `cpu_texture_atlas` → `image_atlas` (one page) | `image_atlas`: a list of pictures over **all pages** | done |
+| `packed_atlas`, `frame_ref`, `locate` | merged into `image_atlas` (`placements[i].page`, private) | done |
 | `atlas_frame` (`atlas_rect`, `mask`) | `atlas_address {atlas, picture_idx}`; rect in the private `atlas_placement {page, rect}` — no mask; the game's id only in the atlas's lookup (`atlas_region`, the address + `id`, dropped 2026-12-04) | done |
 | `image_atlas::surface()`, `frame()`, `frame_count()`, `add_frame()` | `address(i)` (was `region(i)` until 2026-12-04), `picture_count()`, `picture_size(i)`; pages private | done |
-| `image_atlas_old` | removed | done (uncommitted) |
+| `image_atlas_old` | removed | done |
 | `atlas_frame::evaluate_bitmask`, `atlas_mask_options` | `make_bitmask(image, rect)` in `bitmask.hh`, on demand | done (2026-12-21) |
-| `atlas_packer.hh`, `pack_*`, stb_rect_pack | removed; placement private to `build_atlas` | files deleted (uncommitted; `image_loader.hh`, `tileset_bundle` still to port); stb_rect_pack planned |
-| frame-image draft (`indexed_image`, `rgba_image`, `frame<T>`, `*_frames`, `decoded_frames`, `to_*_image`, `frame_image.hh`) | `image` + `image_builder` + `image_bank` | planned |
-| `atlas_decoder` | `image_bank_decoder` | planned |
-| `load_image_atlas` | `load_atlas` | planned |
+| `atlas_packer.hh`, `pack_*`, stb_rect_pack | removed; placement private to `build_atlas` | done: the files are deleted, and `build_atlas` places pictures with its own shelf packer, not stb_rect_pack |
+| frame-image draft (`indexed_image`, `rgba_image`, `frame<T>`, `*_frames`, `decoded_frames`, `to_*_image`, `frame_image.hh`) | `image` + `image_builder` + `image_bank` | done: none of the draft's names is in the code |
+| `atlas_decoder` | `image_bank_decoder` | not built: neither name is in the code |
+| `load_image_atlas` | `load_atlas` | not built: neither name is in the code |
 | `register_atlas(build_atlas(load_image(…)))` for one picture | `load_picture(path \| bytes, format, filter)` → `atlas_address`, in `atlas/picture_loader.hh` | done |
-| `atlas_output` (draft) | `atlas_texture_format` | planned |
-| `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done in the registry (uncommitted); sprite layer still to port |
-| `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done (uncommitted) |
+| `atlas_output` (draft) | `atlas_texture_format` | done |
+| `gpu_texture_atlas_id` (one page) | `atlas_id`: one per atlas, minted by `build_atlas`; the per-page `atlas_texture_id` is dropped | done; the sprite layer moved to it in RM2 |
+| `register_atlas(const image_atlas_old&, format)` → id | `register_atlas(image_atlas&&, format)`: consumes the atlas, keeps textures + placements under its id | done |
 | public `register_atlas` / `unregister_atlas`, `picture_size`, `load_picture` → `atlas_address` | `atlas::create` → `atlas` (an owner), the two calls internal; `get_picture_properties`; `load_picture` → `atlas` | done (RM2 step 1) |
 | `sprite_instance` (a state and a lease on its set, from `sprite_set_handle::spawn`) | `sprite_instance{sprite_id, start}`: a copyable value the game advances | done (RM2 step 3) |
 | `sprite_cache`, `sprite_set_handle`, `acquire_sprite`, `key_for(sprite_def)` | deleted: an atlas and the sprites over it are owners, held by the game | done (RM2 step 4) |
 | the old layer in `video/sprite/` (`sprite_sheet`, `sprite_appearance`, `sprite_animation`, `sprite_state`, `sprites_manager`, the old `draw_sprite`) | `video/world/`, where the world draws with it until RM11; draw calls, builders and manager internal | done (2026-12-19) |
 | `render_bundle` | merged into `tileset_bundle` | done (2026-12-19) |
 | sheet names (`find_visual_ref`, named visuals, `bind`, `find`), `sprite_sheet(const image_atlas&)`, `register_sprite_sheet(image_atlas&&)`, fixed-appearance states and their calls | deleted: only tests used them | done (2026-12-19) |
-| `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done (uncommitted) |
+| `gpu_texture_atlas {texture, format, width, height}` | `gpu_texture_atlas {page textures, placements}`; `texture_registry::get(atlas, picture_idx)` → `{texture, rect}` | done |
 | `image_atlas::find_by_id` → `optional<size_t>` | → `optional<atlas_address>` | done |
-| `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done (uncommitted) |
-| `image_bank_builder::add_empty`, default `id = 0` on `add` | removed; `add(img, id)` requires the id | done (uncommitted) |
-| `atlas_sink`, `frame_info`, `frame_format`, `atlas_layout`, `decode_image_atlas` (draft in `image_loader.hh`) | removed | planned |
-| sdlpp `surface`: no colour key | `set_color_key` / `color_key` | planned |
-| `sprite.hh` "Vocabulary" section | rewritten to match this document | planned |
+| `video/sprite/detail/id_strong_type.hh` | `neutrino/detail/id_strong_type.hh` (atlas sits below sprite); `operator<<` for every id | done |
+| `image_bank_builder::add_empty`, default `id = 0` on `add` | removed; `add(img, id)` requires the id | done |
+| `atlas_sink`, `frame_info`, `frame_format`, `atlas_layout`, `decode_image_atlas` (draft in `image_loader.hh`) | removed | done: none of these names is in the code |
+| sdlpp `surface`: no colour key | `set_color_key` / `color_key` | done (`set_color_key`, `color_key`) |
+| `sprite.hh` "Vocabulary" section | rewritten to match this document | done |
 
 ---
 

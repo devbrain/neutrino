@@ -28,7 +28,7 @@ code read as one program written for neutrino, step by step, without changing th
   from reference runs: Bas's programs built with BP7 in an emulated PC, RETRO's and Gardhage's
   from their sources on a fixed clock, Turpeau's at 70 Hz. Where C leaves a result undefined, the
   port gives what the x86 build gave. RETRO's pipeline is ported faithfully, and RETRO's Gouraud
-  fill is the shared one (I1/I2). Source: `docs/demoscene_plan.md`.
+  fill is the shared one (I1/I2). Source: `docs/archive/demoscene_plan.md`.
 - **The reference runs cannot be repeated.** The emulator trees were deleted with the scratch
   directory. A port frame that changes can no longer be checked against its program, only looked
   at.
@@ -1547,7 +1547,7 @@ do not change.
 
 7. **Docs.**
    - Add a "how a port is written" section to `demos/demoscene/README.md`.
-   - Point `docs/demoscene_plan.md` at the new layout. The website is left for its own cycle.
+   - Point `docs/archive/demoscene_plan.md` at the new layout. The website is left for its own cycle.
 
    Done 2026-12-30. The README's §5, "How a Port Is Written", shows where the code lives, how
    a port is a `screen_effect` on its display (or a `bas_program`), how a card registers its
@@ -1556,7 +1556,7 @@ do not change.
    exists, euler's `make_polar_curve` and SLERP, which no effect calls, and anti-aliased
    primitives for the whole gallery where two effects use them; the controls named number
    keys that jump to an effect, which the gallery does not read, and left out the cards'
-   keys and Escape. `docs/demoscene_plan.md` says which of its names are gone and where
+   keys and Escape. `docs/archive/demoscene_plan.md` says which of its names are gone and where
    their code is now.
 
 ## 6. Defects found by the reviews
