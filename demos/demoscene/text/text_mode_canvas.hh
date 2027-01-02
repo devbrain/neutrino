@@ -42,9 +42,6 @@ struct text_cell {
     friend bool operator==(const text_cell&, const text_cell&) = default;
 };
 
-/// @p utf8 as CP437 bytes, a byte for each character; one CP437 lacks is '?'.
-[[nodiscard]] std::string to_cp437(std::string_view utf8);
-
 /// DAC entry @p i as the BIOS loads it for the colour text modes: the EGA's 64 colours, bits 0-2
 /// blue, green and red at two thirds, bits 3-5 a third of each.
 /// @throws std::out_of_range for an entry outside 0 to 63.

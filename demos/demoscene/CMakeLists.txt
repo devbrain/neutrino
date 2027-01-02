@@ -87,6 +87,8 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         geometry/fixed_point_object.cc
         geometry/xsharp_object.hh
         geometry/xsharp_object.cc
+        text/cp437.hh
+        text/cp437.cc
         text/rom_glyphs.hh
         text/rom_glyphs.cc
         text/scroll_text.hh
@@ -389,6 +391,7 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         effects/snow_effect.cc
         effects/line_art_effect.cc
         effects/fractal_plasma_effect.cc
+        effects/dos_fonts_effect.cc
     )
 
     target_include_directories(neutrino_demoscene_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

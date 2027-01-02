@@ -15,6 +15,7 @@ add_executable(neutrino_demoscene_tests
         lib/test_byte_angle_3d.cc
         lib/test_canvas_effect.cc
         lib/test_circles.cc
+        lib/test_cp437.cc
         lib/test_copper_list.cc
         lib/test_depth_sort.cc
         lib/test_draw_picture.cc
@@ -68,6 +69,7 @@ add_executable(neutrino_demoscene_tests
         effects/test_chaos_zoom.cc
         effects/test_checkerboards.cc
         effects/test_copper.cc
+        effects/test_dos_fonts.cc
         effects/test_dot_flag.cc
         effects/test_dragonball.cc
         effects/test_dwitter.cc

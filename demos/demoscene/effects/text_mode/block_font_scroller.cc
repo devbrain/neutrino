@@ -1,6 +1,7 @@
 #include "scrollers.hh"
 #include "../../raster/scroll.hh"
 #include "../../screen/screen_effect.hh"
+#include "../../text/cp437.hh"
 #include "../../text/scroll_text.hh"
 
 #include <array>

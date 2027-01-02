@@ -1,6 +1,6 @@
 # Neutrino Demoscene Gallery
 
-The gallery shows 64 demoscene effects of the 1990s on the Neutrino engine, a card each: most of its programs are ports that draw their originals' frames, the others the gallery's own, most written after the idea of a program.
+The gallery shows 65 demoscene effects of the 1990s on the Neutrino engine, a card each: most of its programs are ports that draw their originals' frames, the others the gallery's own, most written after the idea of a program.
 
 ---
 
@@ -524,6 +524,13 @@ What the programs share lives in libraries, each routine in one place:
   $\bar v$ the mean of the two brackets, $v_{\text{in}}$ the first filled pixel inward, $k$ pixels in.
 - **Technique:** Halving each quarter until its samples lie under half a pixel apart leaves no holes, and a filled pixel keeps its value. Then the palette plays shows, a shift of one entry each tick: three ramps of 80 entries, black to red to yellow to white, slide in, are swept black, turn outward and inward, and a wheel of blue, red and green turns both ways; a strip at the left edge shows the palette.
 
+### 65. Fonts of the DOS Era (the gallery's own)
+- **Author:** The gallery's own, over the fonts neutrino has built in: the IBM PC BIOS's three (IBM's glyphs, from VileR's Ultimate Oldschool PC Font Pack), XLIB's nine (Themie Gouthas, 1992-1993), Jou-Nan Chen's 34 (1994), Cyest Graph's 61 (Prana's PC, 1997), GrafX's 24 (Stefan Goehler, 1996-1998), the SPX Library's seven (Scott D. Ramsay, 1993) and Pix2's one (Jonathan Nicolas, Ethan Brodsky, Jason Morriss and Yuri Kirsanov, 1997)
+- **Math Principle:** A palette screen has no alpha, so coverage becomes a palette entry. Each text is drawn once in white on black, and the red of each pixel is how much the glyphs cover it, $a$ from 0 to 255; the pixel takes entry
+  $$e = 32 + \operatorname{round}\!\left(\frac{31\,a}{255}\right)$$
+  of a ramp of 32 entries from the background to the ink, and a pixel no glyph covers is left as it is. A bitmap font covers its pixels whole or not at all and shows in the ramp's last entry; GrafX's HYENA, whose pixels are greys, and its vector font LITTN2, antialiased, show its other entries at their edges.
+- **Technique:** One font at a time: its library, its place among the 139 and its credit, every character it draws in the order of the PC's character table, going up and coming round when they do not fit, and a scroller in it whose ink turns round the hue wheel, the characters the font lacks left out. <kbd>Left</kbd> and <kbd>Right</kbd> step through the fonts, <kbd>Up</kbd> and <kbd>Down</kbd> to the first font of the library before or after, and <kbd>R</kbd> starts again at the first.
+
 ## 4. Controls & Interactive HUD
 
 The gallery opens on its cards, one for each effect, each with its number, name and a line or
@@ -693,3 +700,4 @@ cmake --build cmake-build-debug --target neutrino_demo_demoscene
 - **C++20 Engine:** The Neutrino Game Engine team.
 - **Mathematical Foundations:** The `euler` mathematical library.
 - **Ideas for the gallery's own effects:** Secret (Snow), Micky Handoko and Jou-Nan Chen (Line Art) and Jason Trowbridge (Fractal Plasma); those effects are written anew and use none of their code.
+- **Fonts of the DOS Era:** the fonts are their authors', built into onyx_font byte for byte with the credits its README gives: IBM and VileR, Themie Gouthas, Jou-Nan Chen, Prana's PC, Stefan Goehler, Scott D. Ramsay, and Jonathan Nicolas, Ethan Brodsky, Jason Morriss and Yuri Kirsanov.

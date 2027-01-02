@@ -132,17 +132,6 @@ TEST_SUITE("demoscene::lib::text_mode_canvas") {
         CHECK_NOTHROW(demoscene::define_row_glyphs(screen, 248, 1));
     }
 
-    TEST_CASE("UTF-8 becomes CP437, '?' for what it lacks and for each broken sequence") {
-        CHECK(demoscene::to_cp437("A \u2588\u2580\u2584\u00e9\u263a") == std::string("A \xDB\xDF\xDC\x82\x01"));
-        CHECK(demoscene::to_cp437("\u20ac") == "?");
-        CHECK(demoscene::to_cp437("\x80" "A") == "?A");             // a stray continuation byte
-        CHECK(demoscene::to_cp437("\x80\x80") == "??");
-        CHECK(demoscene::to_cp437("\xC1\xBF") == "??");             // never a lead: an overlong 0x7F
-        CHECK(demoscene::to_cp437("\xC3" "A") == "?A");             // a sequence cut short
-        CHECK(demoscene::to_cp437("\xE2\x96" "A\xE2\x96") == "?A?");
-        CHECK(demoscene::to_cp437("\xC0\xFF" "A") == "??A");        // bytes no sequence starts with
-    }
-
     TEST_CASE("the start address picks the memory row the screen starts at") {
         launcher_run run({});
         text_mode_canvas screen = text_mode_canvas::create(text_mode::vga_80x25);
