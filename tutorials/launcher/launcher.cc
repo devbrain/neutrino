@@ -1,5 +1,5 @@
 //
-// The tutorials' launcher: a card for each tutorial, drawn with the UI.
+// A series' launcher: a card for each tutorial, drawn with the UI.
 //
 // The cards are one window over the whole screen, the cards themselves in a group that scrolls
 // between the heading and the keys. Each card is a custom widget drawn on its nkx::canvas and
@@ -87,8 +87,9 @@ namespace {
     /// scrolls, the keys.
     class cards_view final : public neutrino::ui_view {
         public:
-            cards_view(neutrino::font_id heading, neutrino::font_id text)
-                : m_heading(heading),
+            cards_view(const tutorials::launcher_config& config, neutrino::font_id heading, neutrino::font_id text)
+                : m_config(config),
+                  m_heading(heading),
                   m_text(text) {
             }
 
@@ -159,9 +160,9 @@ namespace {
                 }
                 const nkx::canvas c = w.canvas();
                 c.text({.font = m_heading, .align = nkx::align::left | nkx::align::middle},
-                       nkx::rect{0, 0, w.bounds.w, w.bounds.h}, title_text, "NEUTRINO TUTORIALS");
+                       nkx::rect{0, 0, w.bounds.w, w.bounds.h}, title_text, m_config.heading);
                 c.text({.font = m_text, .align = nkx::align::right | nkx::align::middle},
-                       nkx::rect{0, 0, w.bounds.w, w.bounds.h}, accent, "DRAWING");
+                       nkx::rect{0, 0, w.bounds.w, w.bounds.h}, accent, m_config.series);
             }
 
             void keys(nkx::context_ref ctx) const {
@@ -193,7 +194,7 @@ namespace {
                                   {.thickness = focus.focused ? 2.0f : 1.0f});
                     float y = card_padding;
                     c.text({.font = m_text}, nkx::rect{card_padding, y, inner, 8}, accent,
-                           "PART " + std::to_string(t.part));
+                           std::string(m_config.card) + " " + std::to_string(t.part));
                     y += 12;
                     for (const std::string_view line : nkx::wrap_text(m_text, t.title, inner)) {
                         c.text({.font = m_text}, nkx::rect{card_padding, y, inner, 8}, title_text, line);
@@ -264,6 +265,7 @@ namespace {
                 return true;
             }
 
+            const tutorials::launcher_config& m_config;
             neutrino::font_id m_heading;
             neutrino::font_id m_text;
             const tutorials::tutorial* m_opened{nullptr};
@@ -274,10 +276,11 @@ namespace {
     /// The cards. A tutorial opens over them, pushed, and pops itself on Escape.
     class cards_scene final : public neutrino::base_scene {
         public:
-            /// @p open: the tutorial to open at once, over the cards; none: the cards.
-            explicit cards_scene(const tutorials::tutorial* open)
+            /// @p open: the tutorial to open at once, over the cards; none: the cards. @p config
+            /// is the launcher's, which outlives its scenes.
+            cards_scene(const tutorials::launcher_config& config, const tutorials::tutorial* open)
                 : m_ui(declare_ui({.font = neutrino::ui_font{m_text}, .colors = launcher_colors()})),
-                  m_view(m_heading, m_text),
+                  m_view(config, m_heading, m_text),
                   m_open(open) {
                 ui(m_ui).show(m_view);
             }
@@ -310,9 +313,10 @@ namespace {
             const tutorials::tutorial* m_open;
     };
 
-    /// The tutorial `neutrino_tutorials <part>` asks for. None for no arguments; none, with a
-    /// note on the error output, for arguments that name no part.
-    [[nodiscard]] const tutorials::tutorial* asked_for(const std::vector <std::string>& arguments) {
+    /// The tutorial `<program> <part>` asks for. None for no arguments; none, with a note on
+    /// the error output, for arguments that name no part.
+    [[nodiscard]] const tutorials::tutorial* asked_for(const std::vector <std::string>& arguments,
+                                                       std::string_view program) {
         if (arguments.empty()) {
             return nullptr;
         }
@@ -323,7 +327,7 @@ namespace {
                 }
             }
         }
-        std::cerr << "usage: neutrino_tutorials [part]; the parts are";
+        std::cerr << "usage: " << program << " [part]; the parts are";
         for (const tutorials::tutorial* t : tutorials::all()) {
             std::cerr << ' ' << t->part;
         }
@@ -331,9 +335,9 @@ namespace {
         return nullptr;
     }
 
-    [[nodiscard]] neutrino::application_config make_config() {
+    [[nodiscard]] neutrino::application_config make_config(std::string_view title) {
         neutrino::application_config cfg;
-        cfg.title = "Neutrino Tutorials";
+        cfg.title = std::string(title);
         cfg.width = window_width;
         cfg.height = window_height;
         cfg.flags = neutrino::window_flags::resizable;
@@ -354,11 +358,12 @@ namespace tutorials {
         return cards;
     }
 
-    launcher::launcher()
-        : neutrino::application(make_config()) {
+    launcher::launcher(const launcher_config& config)
+        : neutrino::application(make_config(config.title)),
+          m_config(config) {
     }
 
     std::unique_ptr <neutrino::base_scene> launcher::create_initial_scene() {
-        return std::make_unique <cards_scene>(asked_for(arguments()));
+        return std::make_unique <cards_scene>(m_config, asked_for(arguments(), m_config.program));
     }
 }

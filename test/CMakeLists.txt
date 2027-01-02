@@ -185,13 +185,29 @@ target_include_directories(simplex_entry_tests PRIVATE ${PROJECT_SOURCE_DIR}/src
 target_link_libraries(simplex_entry_tests PRIVATE neutrino_objects doctest::doctest)
 add_test(NAME simplex_entry_tests COMMAND simplex_entry_tests)
 
-# The tutorials' launcher, run headless: every tutorial opens, runs and goes back on Escape. It
-# links the public library, as the tutorials do, so the engine is in the process once.
+# The tutorials' launchers, run headless (tutorials/launcher_run.hh). They link the public
+# library, as the tutorials do, so the engine is in the process once.
 if(NEUTRINO_NEUTRINO_BUILD_TUTORIALS AND NEUTRINO_NEUTRINO_ENABLE_UI)
+    # The drawing series: every part opens, runs and goes back on Escape.
     add_executable(neutrino_tutorials_tests test_main.cc tutorials/test_launcher.cc)
-    target_link_libraries(neutrino_tutorials_tests PRIVATE neutrino_tutorials_launcher doctest::doctest)
+    target_include_directories(neutrino_tutorials_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tutorials)
+    target_link_libraries(neutrino_tutorials_tests PRIVATE neutrino_tutorials_drawing doctest::doctest)
     add_test(NAME neutrino_tutorials_tests COMMAND neutrino_tutorials_tests)
     set_tests_properties(neutrino_tutorials_tests PROPERTIES TIMEOUT 300)
+
+    # The How-to recipes (tutorials/howto), a test program per page, with the page's recipes only:
+    # each recipe opens, runs and goes back on Escape. Each program's skipped "pictures" case
+    # takes the page's pictures (tutorials/howto/recipes.hh).
+    foreach(page IN ITEMS hud_and_text panels_and_menus maps selection_and_overlays effects
+                          screens_and_transitions)
+        add_executable(neutrino_howto_${page}_tests test_main.cc tutorials/howto/test_${page}.cc)
+        target_include_directories(neutrino_howto_${page}_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/tutorials ${CMAKE_CURRENT_SOURCE_DIR}/tutorials/howto)
+        target_link_libraries(neutrino_howto_${page}_tests PRIVATE neutrino_howto_${page} doctest::doctest)
+        add_dependencies(neutrino_howto_${page}_tests neutrino_tutorials_assets)
+        add_test(NAME neutrino_howto_${page}_tests COMMAND neutrino_howto_${page}_tests)
+        set_tests_properties(neutrino_howto_${page}_tests PROPERTIES TIMEOUT 300)
+    endforeach()
 endif()
 
 # This target uses SDL's generated main, including the normal platform bootstrap.

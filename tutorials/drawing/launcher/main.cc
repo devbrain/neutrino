@@ -1,9 +1,9 @@
 //
-// neutrino_tutorials: the tutorials' launcher (launcher.hh).
+// neutrino_tutorials: the drawing series' launcher (drawing_launcher.hh).
 //
 
-#include "launcher.hh"
+#include "drawing_launcher.hh"
 
 #include <neutrino/entry_point.hh>
 
-NEUTRINO_MAIN(tutorials::launcher)
+NEUTRINO_MAIN(tutorials::drawing_launcher)

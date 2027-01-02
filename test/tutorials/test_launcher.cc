@@ -7,119 +7,25 @@
 #include <string>
 #include <vector>
 
-#include <SDL3/SDL.h>
+#include <drawing_launcher.hh>
 #include <launcher.hh>
-#include <neutrino/application.hh>
-#include <sdlpp/events/events.hh>
+#include <launcher_run.hh>
 
 namespace {
-    /// The launcher started as `neutrino_tutorials <arguments>` on the dummy drivers. Frames
-    /// run as SDL's main loop runs them: the queued events first (scene transitions are
-    /// events), then an iteration.
-    class launcher_run {
-        public:
-            explicit launcher_run(std::vector <std::string> arguments)
-                : m_arguments(std::move(arguments)) {
-                m_arguments.insert(m_arguments.begin(), "neutrino_tutorials");
-                std::vector <char*> argv;
-                for (std::string& a : m_arguments) {
-                    argv.push_back(a.data());
-                }
-                argv.push_back(nullptr);
-                auto* base = neutrino::detail::application_access::base(m_app);
-                base->init_sdl_();
-                base->on_init(static_cast <int>(m_arguments.size()), argv.data());
-            }
+    using launcher_run = tutorials_test::launcher_run <tutorials::drawing_launcher>;
 
-            ~launcher_run() {
-                auto* base = neutrino::detail::application_access::base(m_app);
-                base->on_quit();
-                base->shutdown_sdl_();
-            }
-
-            launcher_run(const launcher_run&) = delete;
-            launcher_run& operator =(const launcher_run&) = delete;
-
-            /// @p n frames. A frame's time is the time since the previous iteration began, and
-            /// sdlpp paces every iteration to the config's target_fps (60, the default), so each
-            /// frame but the first after the start is longer than a fixed step (1/120 s) and runs
-            /// at least one: the scenes act on a key in the frame it is pressed in. No key is
-            /// pressed before the first frames().
-            void frames(int n) {
-                for (int i = 0; i < n && running(); ++i) {
-                    SDL_Event e;
-                    while (SDL_PollEvent(&e)) {
-                        feed(e);
-                    }
-                    neutrino::detail::application_access::base(m_app)->on_iterate();
-                }
-            }
-
-            /// A key pressed in one frame and let go in the next.
-            void press(SDL_Scancode scancode) {
-                key(scancode, true);
-                frames(1);
-                key(scancode, false);
-                frames(1);
-            }
-
-            /// A left click at @p x, @p y in render units (the window is twice as large): the
-            /// mouse moves there, is pressed in one frame and let go in the next.
-            void click(float x, float y) {
-                SDL_Event e{};
-                e.type = SDL_EVENT_MOUSE_MOTION;
-                e.motion.x = 2 * x;
-                e.motion.y = 2 * y;
-                feed(e);
-                frames(1);
-                for (const bool down : {true, false}) {
-                    e = SDL_Event{};
-                    e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-                    e.button.button = SDL_BUTTON_LEFT;
-                    e.button.down = down;
-                    e.button.clicks = 1;
-                    e.button.x = 2 * x;
-                    e.button.y = 2 * y;
-                    feed(e);
-                    frames(1);
-                }
-            }
-
-            /// P, then Escape twice, in whatever part is open: true when that went back to the
-            /// cards, as from a part where P pauses (11, 12); false when it quit, as from one
-            /// where P does nothing.
-            [[nodiscard]] bool paused_with_p() {
-                frames(20);
-                press(SDL_SCANCODE_P);
-                frames(5);
-                press(SDL_SCANCODE_ESCAPE);
-                frames(5);
-                press(SDL_SCANCODE_ESCAPE);
-                frames(5);
-                return running();
-            }
-
-            [[nodiscard]] bool running() const {
-                return m_app.is_running();
-            }
-
-        private:
-            void key(SDL_Scancode scancode, bool down) {
-                SDL_Event e{};
-                e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
-                e.key.scancode = scancode;
-                e.key.key = SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
-                e.key.down = down;
-                feed(e);
-            }
-
-            void feed(const SDL_Event& e) {
-                neutrino::detail::application_access::base(m_app)->on_event(sdlpp::event(e));
-            }
-
-            std::vector <std::string> m_arguments;
-            tutorials::launcher m_app;
-    };
+    /// P, then Escape twice, in whatever part is open: true when that went back to the cards, as
+    /// from a part where P pauses (11, 12); false when it quit, as from one where P does nothing.
+    [[nodiscard]] bool paused_with_p(launcher_run& run) {
+        run.frames(20);
+        run.press(SDL_SCANCODE_P);
+        run.frames(5);
+        run.press(SDL_SCANCODE_ESCAPE);
+        run.frames(5);
+        run.press(SDL_SCANCODE_ESCAPE);
+        run.frames(5);
+        return run.running();
+    }
 }
 
 TEST_SUITE("tutorials::launcher") {
@@ -166,7 +72,7 @@ TEST_SUITE("tutorials::launcher") {
             run.press(arrow);
         }
         run.press(SDL_SCANCODE_RETURN);
-        REQUIRE(run.paused_with_p());           // part 12 was open: back to the cards
+        REQUIRE(paused_with_p(run));           // part 12 was open: back to the cards
         run.press(SDL_SCANCODE_ESCAPE);         // quits
         run.frames(2);
         CHECK_FALSE(run.running());
@@ -195,7 +101,7 @@ TEST_SUITE("tutorials::launcher") {
             launcher_run run({});
             run.frames(5);
             run.click(90, 290);
-            CHECK(run.paused_with_p());
+            CHECK(paused_with_p(run));
         }
         SUBCASE("Home scrolls back: the same click opens part 11 again") {
             launcher_run run({});
@@ -205,7 +111,7 @@ TEST_SUITE("tutorials::launcher") {
             run.press(SDL_SCANCODE_HOME);
             run.frames(5);
             run.click(90, 290);                 // still scrolled, part 15 is there
-            CHECK(run.paused_with_p());
+            CHECK(paused_with_p(run));
         }
     }
 
@@ -222,7 +128,7 @@ TEST_SUITE("tutorials::launcher") {
             run.press(arrow);
         }
         run.press(SDL_SCANCODE_RETURN);
-        CHECK(run.paused_with_p());
+        CHECK(paused_with_p(run));
     }
 
     TEST_CASE("part 11, a pause overlay: Escape resumes, and a second Escape goes back to the cards") {

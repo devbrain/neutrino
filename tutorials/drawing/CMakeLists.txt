@@ -13,12 +13,11 @@ endforeach()
 # its scene. The cards are a UI, so the launcher and its parts are built
 # only with NEUTRINO_NEUTRINO_ENABLE_UI.
 if(NEUTRINO_NEUTRINO_ENABLE_UI)
-    # The launcher and its parts, one object library: each part's card registers itself
-    # (launcher/tutorials.hh), and an object library's objects all go into the programs that
-    # link it, neutrino_tutorials and the smoke test (test/tutorials), where a static library's
-    # would be dropped, as nothing names them. A new part is its file and its line here.
-    add_library(neutrino_tutorials_launcher OBJECT
-        launcher/launcher.cc
+    # The parts, one object library: each part's card registers itself (tutorials/launcher), and
+    # an object library's objects all go into the programs that link it, neutrino_tutorials and
+    # the smoke test (test/tutorials), where a static library's would be dropped, as nothing
+    # names them. A new part is its file and its line here.
+    add_library(neutrino_tutorials_drawing OBJECT
         01_primitives_and_ui.cc
         04_render_textures.cc
         05_colors.cc
@@ -35,8 +34,9 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         16_layer_effects_and_transitions.cc
     )
 
-    target_include_directories(neutrino_tutorials_launcher
+    target_include_directories(neutrino_tutorials_drawing
         PUBLIC
+        # The series' launcher, drawing_launcher.hh.
         ${CMAKE_CURRENT_SOURCE_DIR}/launcher
         PRIVATE
         # What several parts draw: the night lake (06-12 and 16), the brix board (15 and 16),
@@ -44,10 +44,10 @@ if(NEUTRINO_NEUTRINO_ENABLE_UI)
         ${CMAKE_CURRENT_SOURCE_DIR}/common
     )
 
-    target_link_libraries(neutrino_tutorials_launcher PUBLIC neutrino::neutrino)
-    target_compile_features(neutrino_tutorials_launcher PRIVATE cxx_std_20)
+    target_link_libraries(neutrino_tutorials_drawing PUBLIC neutrino_tutorials_launcher)
+    target_compile_features(neutrino_tutorials_drawing PRIVATE cxx_std_20)
 
     add_executable(neutrino_tutorials launcher/main.cc)
-    target_link_libraries(neutrino_tutorials PRIVATE neutrino_tutorials_launcher)
+    target_link_libraries(neutrino_tutorials PRIVATE neutrino_tutorials_drawing)
     target_compile_features(neutrino_tutorials PRIVATE cxx_std_20)
 endif()
