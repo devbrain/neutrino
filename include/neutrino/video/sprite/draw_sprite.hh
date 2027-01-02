@@ -6,8 +6,8 @@
 
 /**
  * @file draw_sprite.hh
- * @brief Drawing a frame of a @ref sprite (sprite.hh), or an instance's current frame
- *        (sprite_instance.hh), at a caller-supplied position.
+ * @brief Drawing a frame of a @ref neutrino::sprite "sprite" (sprite.hh), or an instance's current
+ *        frame (sprite_instance.hh), at a caller-supplied position.
  *
  * The contract of painter/primitives.hh applies: render-space coordinates, the pixel_snap
  * policy, draw-failure counting, and the current scene's painter state.

@@ -6,8 +6,8 @@
 
 /**
  * @file sprite_instance.hh
- * @brief @ref sprite_instance: a sprite playing, advanced by the game, and @ref sprite_event,
- *        what an advance did.
+ * @brief @ref neutrino::sprite_instance "sprite_instance": a sprite playing, advanced by the game,
+ *        and @ref neutrino::sprite_event "sprite_event", what an advance did.
  */
 
 #include <cstddef>

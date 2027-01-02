@@ -6,8 +6,8 @@
 
 /**
  * @file color.hh
- * @brief The engine's colour vocabulary: @ref color, @ref fcolor, the @ref colors palette and
- *        the free colour helpers.
+ * @brief The engine's colour vocabulary: @ref neutrino::color "color",
+ *        @ref neutrino::fcolor "fcolor", the @c colors palette and the free colour helpers.
  *
  * Engine-owned NAMES for sdlpp's colour types: aliases, not new types, so a neutrino::color IS
  * the sdlpp colour type and passes to sdlpp with no conversion. Client code spells colours

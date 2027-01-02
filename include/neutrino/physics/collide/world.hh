@@ -26,7 +26,7 @@
  * A frame is driven by @ref neutrino::physics::world::run , which executes four ordered passes
  * (carriers -> movement -> bullets -> triggers) and returns the @ref neutrino::physics::world_event
  * list produced this step. Outside the step the world answers const spatial queries
- * (@ref neutrino::physics::world::cast , @ref neutrino::physics::world::raycast and their multi-hit
+ * (@c cast, @ref neutrino::physics::world::raycast and their multi-hit
  * variants) and offers a small set of character-controller helpers
  * (@ref neutrino::physics::world::snap_to_ground , @ref neutrino::physics::world::step_up ,
  * @ref neutrino::physics::world::ground_support ).
@@ -337,7 +337,8 @@ namespace neutrino::physics {
             // ranges and subtracting a base to recover an index. See @ref collider_owner.
 
             /// @brief Store @p value in the collider's owner slot.
-            /// @tparam T Trivially copyable, at most 8 bytes (@ref collider_owner).
+            /// @tparam T Trivially copyable, at most 8 bytes
+            ///         (@ref neutrino::physics::collider_owner "collider_owner").
             template<collider_owner T>
             void set_owner(collider_id cid, const T& value) {
                 set_user_data(cid, to_user_data(value));

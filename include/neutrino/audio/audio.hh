@@ -76,7 +76,9 @@ namespace neutrino {
     /// @brief Play a track on the shared background-music slot, replacing whatever
     /// is currently playing. The outgoing track fades out over @p fade_time (and
     /// the new one fades in) so the transition is audible.
+    /// @param path the track's file.
     /// @param loop when true (default) the track repeats indefinitely.
+    /// @param fade_time how long the fades last; zero (default) changes the track at once.
     /// @throws std::runtime_error if @p path cannot be opened. No-op if audio is
     /// inactive. For the rare multi-stream case use load_music() instead.
     NEUTRINO_EXPORT void play_music(const std::string& path, bool loop = true,
@@ -120,11 +122,11 @@ namespace neutrino {
 
     /// @brief Register a custom decoder/codec ONCE, keyed by a stable identifier.
     ///
-    /// The idempotent form of @ref register_decoder: the first call with a given @p codec_id
-    /// registers, and every later call with that id is a no-op. This lets a codec be registered
-    /// from the natural place -- next to the code that needs it, which usually runs per level or
-    /// per scene -- instead of having to be hoisted to a one-time init path just to avoid piling
-    /// up duplicates.
+    /// The idempotent form of @ref neutrino::register_decoder "register_decoder": the first call
+    /// with a given @p codec_id registers, and every later call with that id is a no-op. This lets
+    /// a codec be registered from the natural place -- next to the code that needs it, which
+    /// usually runs per level or per scene -- instead of having to be hoisted to a one-time init
+    /// path just to avoid piling up duplicates.
     ///
     /// The id is the caller's own name for the codec (e.g. `"ke.dig"`); the engine only compares
     /// it. De-duplication is engine-side because musac's registry appends unconditionally and
@@ -132,6 +134,9 @@ namespace neutrino {
     /// the audio system, and the ids reset with it.
     ///
     /// @param codec_id Stable, non-empty identifier for this codec.
+    /// @param accept_func Says whether the codec decodes a stream.
+    /// @param factory_func Makes a decoder for a stream the codec accepted.
+    /// @param priority Codecs of higher priority are asked first; default 0.
     /// @return @c true if this call registered, @c false if @p codec_id was already registered.
     NEUTRINO_EXPORT bool register_decoder_once(
         const std::string& codec_id,

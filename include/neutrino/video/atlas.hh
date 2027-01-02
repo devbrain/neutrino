@@ -6,8 +6,8 @@
 
 /**
  * @file atlas.hh
- * @brief Atlases: pictures packed into pages, their addresses, and their upload to the GPU as
- *        an @ref atlas.
+ * @brief Atlases: pictures packed into pages, their addresses, and their upload to the GPU as an
+ *        @ref neutrino::atlas "atlas".
  */
 
 #include <neutrino/video/atlas/atlas_id.hh>

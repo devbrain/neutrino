@@ -6,11 +6,13 @@
 
 /**
  * @file image_builder.hh
- * @brief Writing pixels into a new @ref image without locking, pitch or format code.
+ * @brief Writing pixels into a new @ref neutrino::image "image" without locking, pitch or format
+ *        code.
  *
- * A game's own image parser (planar EGA, RLE sprites, packed glyphs) creates a builder,
- * writes pixels by coordinate or a row at a time, and calls @ref image_builder::build.
- * The result is an ordinary @ref image, the same type the standard codecs return.
+ * A game's own image parser (planar EGA, RLE sprites, packed glyphs) creates a builder, writes
+ * pixels by coordinate or a row at a time, and calls
+ * @ref neutrino::image_builder::build "image_builder::build". The result is an ordinary
+ * @ref neutrino::image "image", the same type the standard codecs return.
  */
 
 #include <optional>
@@ -25,7 +27,7 @@
 
 namespace neutrino {
     /**
-     * @brief The pixel format of an @ref image_builder.
+     * @brief The pixel format of an @ref neutrino::image_builder "image_builder".
      */
     enum class image_kind {
         indexed, ///< INDEX8: one palette index per pixel.

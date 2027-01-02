@@ -6,8 +6,8 @@
 
 /**
  * @file sprite.hh
- * @brief @ref sprite: images and their timing, owned as a @ref font or an @ref atlas is, and
- *        the queries on it.
+ * @brief @ref neutrino::sprite "sprite": images and their timing, owned as a
+ *        @ref neutrino::font "font" or an @ref neutrino::atlas "atlas" is, and the queries on it.
  */
 
 #include <cstddef>
@@ -27,8 +27,8 @@ namespace neutrino {
     }
 
     /**
-     * @brief The id of a @ref sprite: what draw_sprite() and the queries take. A sprite converts
-     *        to it, and it is good while that sprite is.
+     * @brief The id of a @ref neutrino::sprite "sprite": what draw_sprite() and the queries take. A
+     *        sprite converts to it, and it is good while that sprite is.
      */
     using sprite_id = detail::handles::generic_handle <detail::handles::sprite_id_tag>;
 

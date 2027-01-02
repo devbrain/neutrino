@@ -41,6 +41,7 @@ namespace neutrino {
 
         /// @brief Start playing from the current position, fading in over @p fade_time.
         /// @param loop when true (default) the track repeats indefinitely.
+        /// @param fade_time how long the fade-in lasts; zero (default) starts at full volume.
         void play(bool loop = true, std::chrono::microseconds fade_time = {});
 
         /// @brief Pause playback, fading out over @p fade_time; resume() continues from here.

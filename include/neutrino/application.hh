@@ -21,8 +21,8 @@
 #include <sdlpp/input/gamepad.hh>
 
 namespace neutrino {
-    /// @brief How a fixed design-resolution surface is fitted to the drawable.
-    /// Only consulted when @ref application_config::logical_size is set.
+    /// @brief How a fixed design-resolution surface is fitted to the drawable. Only consulted when
+    /// @ref neutrino::application_config::logical_size "application_config::logical_size" is set.
     enum class scale_mode : std::uint8_t {
         letterbox,      ///< preserve aspect, pad with the clear color (black bars)
         integer_scale,  ///< preserve aspect, integer multiples only (crisp pixel art)
@@ -176,7 +176,7 @@ namespace neutrino {
             /// quit, so releasing here rather than in the destructor is not optional for
             /// anything holding GPU or audio resources.
             ///
-            /// Called on every shutdown path that reached @ref ready, including @ref quit -- and
+            /// Called on every shutdown path that reached @ref ready, including quit() -- and
             /// only those. Startup can fail before that point (a window or renderer that could not
             /// be created), and SDL calls the quit path regardless; this hook is skipped then,
             /// because the services it promises were never published and the subclass never built

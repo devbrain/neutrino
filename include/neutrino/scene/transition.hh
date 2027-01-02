@@ -13,7 +13,8 @@
  * @code
  * replace_scene(std::make_unique<play_scene>(), my_iris{});
  * @endcode
- * It is a value: any movable type with these three members, held in a @ref transition.
+ * It is a value: any movable type with these three members, held in a
+ * @ref neutrino::transition "transition".
  * @code
  * struct my_iris {
  *     void update(sim_duration dt);               // once per fixed step
@@ -118,8 +119,8 @@ namespace neutrino {
     /**
      * @brief Any transition, held by value: move-only, as an effect is a value.
      *
-     * Made from any @ref transition_type, implicitly, so a stack call takes one as it is
-     * written. A moved-from transition holds none; the stack calls refuse it.
+     * Made from any @ref neutrino::transition_type "transition_type", implicitly, so a stack call
+     * takes one as it is written. A moved-from transition holds none; the stack calls refuse it.
      */
     class transition {
         public:

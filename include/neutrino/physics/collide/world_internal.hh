@@ -10,14 +10,14 @@
  *
  * Holds the non-public machinery the world is built on, split out of @ref world_types.hh so the
  * public vocabulary header carries only client-facing types:
- *   - @ref neutrino::physics::detail::tile -- the static grid's per-cell payload.
- *   - @ref neutrino::physics::detail::body_kind / @ref neutrino::physics::detail::resident_body /
- *     @ref neutrino::physics::detail::nonresident_body -- the stored body records.
- *   - @ref neutrino::physics::detail::internal_storage -- the generation-tracked slot-map arena
+ *   - @c detail::tile -- the static grid's per-cell payload.
+ *   - @c detail::body_kind / @c detail::resident_body /
+ *     @c detail::nonresident_body -- the stored body records.
+ *   - @c detail::internal_storage -- the generation-tracked slot-map arena
  *     (with @c bodies_storage / @c bullets_storage aliases) and its live-only iterator.
  *   - @c narrow / @c widen -- shape-variant conversions between @ref neutrino::physics::shape_t and
  *     @ref neutrino::physics::moving_shape_t.
- *   - @ref neutrino::physics::detail::eval_velocity_response -- the surface-material velocity response.
+ *   - @c detail::eval_velocity_response -- the surface-material velocity response.
  *   - @c tight_box -- the un-fattened bounding box of a shape.
  *
  * @note Pulls in @ref world_types.hh for the public vocabulary these internals depend on. Included

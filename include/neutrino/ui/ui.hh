@@ -50,13 +50,14 @@
  * };
  * @endcode
  *
- * **Input.** Before a scene's handle_event, its UIs, the topmost first, are offered each event:
- * the UI takes the mouse while it is over one of its windows and no press that is not the
- * UI's is held, or while one of its widgets holds a press; it takes the keyboard while a text
- * field, a modal or a menu has it; a release goes where its press went. The scene gets an
- * event only if no UI took it, and its fixed_update gets the input snapshot with what its UIs
- * took cleared: their buttons and keys, the wheel they took, and the pointer (not on the
- * screen) while it is over them and no press that is not theirs is held.
+ * **Input.** Before a scene's handle_event, its UIs, the topmost first, are offered each event.
+ * A UI takes a press while the mouse is over one of its windows, or anywhere while one of its
+ * popups, menus or modal dialogs is open; it takes motion and the wheel there too unless a press
+ * that is not the UI's is held, and wherever the mouse goes while it holds a press. It takes the
+ * keyboard while a text field, a modal or a menu has it; a release goes where its press went.
+ * The scene gets an event only if no UI took it, and its fixed_update gets the input snapshot
+ * with what its UIs took cleared: their buttons and keys, the wheel they took, and the pointer
+ * (not on the screen) while it is over them and no press that is not theirs is held.
  * A scene with `passes_input` passes on only what its UIs left. Global actions do not fire on
  * the keys a text field with the keyboard uses.
  *

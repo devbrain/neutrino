@@ -14,9 +14,10 @@
  *     neutrino::physics::moving_shape_t (movers only).
  *   - per-collider properties: @ref neutrino::physics::response_mode, @ref
  *     neutrino::physics::material_props, @ref neutrino::physics::filter_props.
- *   - the input DTOs handed to @ref neutrino::physics::world::add: @ref neutrino::physics::static_body,
- *     @ref neutrino::physics::kinematic_body, @ref neutrino::physics::carrier_body, @ref
- *     neutrino::physics::bullet, @ref neutrino::physics::tile_body.
+ *   - the input DTOs handed to @ref neutrino::physics::world::add "world::add":
+ *     @ref neutrino::physics::static_body, @ref neutrino::physics::kinematic_body,
+ *     @ref neutrino::physics::carrier_body, @ref neutrino::physics::bullet,
+ *     @ref neutrino::physics::tile_body.
  *   - the opaque handle @ref neutrino::physics::collider_id (plus its @c std::hash specialization).
  *   - query/event results: @ref neutrino::physics::contact, @ref neutrino::physics::footing, @ref
  *     neutrino::physics::event_kind, @ref neutrino::physics::world_event.
@@ -104,13 +105,13 @@ namespace neutrino::physics {
      * checks those ranges, unrelated namespaces silently compare equal, and it pushes the game
      * towards index-parallel arrays. A struct in the owner slot says what it is.
      *
-     * @note The requirements beyond trivially-copyable are what @ref from_user_data actually
-     *       needs, spelled out rather than left implicit. It default-constructs the result before
-     *       memcpy-ing into it, so a type with a deleted default constructor would satisfy a
-     *       looser concept and then fail to compile inside @c owner_as -- an error blaming the
-     *       engine's internals for a constraint the concept claimed not to have. Arrays are
-     *       excluded for the same reason: @c int[2] is trivially copyable and 8 bytes wide, but
-     *       cannot be returned by value.
+     * @note The requirements beyond trivially-copyable are what
+     *       @ref neutrino::physics::from_user_data "from_user_data" actually needs, spelled out
+     *       rather than left implicit. It default-constructs the result before memcpy-ing into it,
+     *       so a type with a deleted default constructor would satisfy a looser concept and then
+     *       fail to compile inside @c owner_as -- an error blaming the engine's internals for a
+     *       constraint the concept claimed not to have. Arrays are excluded for the same reason:
+     *       @c int[2] is trivially copyable and 8 bytes wide, but cannot be returned by value.
      */
     template<typename T>
     concept collider_owner = std::is_trivially_copyable_v <T>
@@ -140,7 +141,8 @@ namespace neutrino::physics {
         shape_t shape;          ///< Any shape.
         material_props material; ///< Surface response.
         filter_props filter;     ///< Collision layers.
-        /// @brief Opaque game-owned payload; see @ref collider_owner and @c world::set_owner.
+        /// @brief Opaque game-owned payload; see
+        ///        @ref neutrino::physics::collider_owner "collider_owner" and @c world::set_owner.
         std::uint64_t user_data{};
     };
 
@@ -150,7 +152,8 @@ namespace neutrino::physics {
         material_props material; ///< Surface response.
         filter_props filter;     ///< Collision layers.
         vec velocity;            ///< Initial velocity (world units / second).
-        /// @brief Opaque game-owned payload; see @ref collider_owner and @c world::set_owner.
+        /// @brief Opaque game-owned payload; see
+        ///        @ref neutrino::physics::collider_owner "collider_owner" and @c world::set_owner.
         std::uint64_t user_data{};
     };
 
@@ -171,7 +174,8 @@ namespace neutrino::physics {
         filter_props filter;     ///< Collision layers.
         vec velocity{};          ///< The carrier's own rigid motion.
         vec surface_velocity{};  ///< Tangential drag imparted to riders without moving the carrier.
-        /// @brief Opaque game-owned payload; see @ref collider_owner and @c world::set_owner.
+        /// @brief Opaque game-owned payload; see
+        ///        @ref neutrino::physics::collider_owner "collider_owner" and @c world::set_owner.
         std::uint64_t user_data{};
     };
 
@@ -214,7 +218,8 @@ namespace neutrino::physics {
         /// @brief What to do with the leftover step time after a hit. Default @c stop preserves the
         /// classic "report and let the game respond next frame" behaviour.
         bullet_on_hit on_hit{bullet_on_hit::stop};
-        /// @brief Opaque game-owned payload; see @ref collider_owner and @c world::set_owner.
+        /// @brief Opaque game-owned payload; see
+        ///        @ref neutrino::physics::collider_owner "collider_owner" and @c world::set_owner.
         std::uint64_t user_data{};
     };
 
@@ -344,7 +349,8 @@ namespace neutrino::physics {
         [[nodiscard]] bool ledge_right() const noexcept { return !right && (centre || left); }
     };
 
-    /// @brief The kind of a @ref world_event produced by @ref world::run.
+    /// @brief The kind of a @ref neutrino::physics::world_event "world_event" produced by
+    ///        @ref neutrino::physics::world::run "world::run".
     enum class event_kind {
         COLLISION,      ///< A kinematic mover hit a solid surface.
         BULLET_HIT,     ///< A bullet hit a solid surface.

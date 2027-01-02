@@ -26,8 +26,8 @@ namespace neutrino {
     }
 
     /**
-     * @brief The id of a registered @ref font: what the drawing, layout and UI calls take. A
-     *        font converts to it, and it is good while that font is.
+     * @brief The id of a registered @ref neutrino::font "font": what the drawing, layout and UI
+     *        calls take. A font converts to it, and it is good while that font is.
      */
     using font_id = detail::handles::generic_handle <detail::handles::font_id_tag>;
 

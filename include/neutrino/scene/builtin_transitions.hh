@@ -15,8 +15,9 @@
  * push_scene(std::make_unique<map_scene>(), slide{.direction = transition_direction::left});
  * pop_scene(crossfade{.duration = sim_duration{0.3f}});
  * @endcode
- * Given, it becomes a @ref transition that holds its running state: the fields are checked
- * then (ENFORCE), once. A game's own transition can hold one and draw through it:
+ * Given, it becomes a @ref neutrino::transition "transition" that holds its running state: the
+ * fields are checked then (ENFORCE), once. A game's own transition can hold one and draw through
+ * it:
  * @code
  * transition inner = crossfade{};
  * @endcode

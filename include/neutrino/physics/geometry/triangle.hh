@@ -88,7 +88,8 @@ namespace neutrino::physics {
      * @brief The axis-aligned bounding box that tightly encloses triangle @p t.
      * @param t The triangle.
      * @return The AABB spanning the min/max of the three vertices.
-     * @note Defined early because @ref detail::swept_tri uses @ref translate for its end-overlap test.
+     * @note Defined early because @c detail::swept_tri uses @ref translate for its end-overlap
+     *       test.
      */
     [[nodiscard]] inline aabb enclose(const triangle& t) noexcept {
         return aabb{
@@ -378,8 +379,8 @@ namespace neutrino::physics {
      * @param t    The triangle.
      * @param tv   The triangle's per-unit-time velocity (~ @c {0,0} for static tiles).
      * @param time The length of the sweep window.
-     * @return The @ref swept_hit interval, or @c std::nullopt if no contact occurs. See @ref
-     *         detail::swept_tri.
+     * @return The @ref swept_hit interval, or @c std::nullopt if no contact occurs. See
+     *         @c detail::swept_tri.
      */
     [[nodiscard]] inline std::optional<swept_hit> swept_intersection(const aabb& m, const vec& mv,
                                                                      const triangle& t, const vec& tv,
@@ -394,8 +395,8 @@ namespace neutrino::physics {
      * @param t    The triangle.
      * @param tv   The triangle's per-unit-time velocity (~ @c {0,0} for static tiles).
      * @param time The length of the sweep window.
-     * @return The @ref swept_hit interval, or @c std::nullopt if no contact occurs. See @ref
-     *         detail::swept_tri.
+     * @return The @ref swept_hit interval, or @c std::nullopt if no contact occurs. See
+     *         @c detail::swept_tri.
      */
     [[nodiscard]] inline std::optional<swept_hit> swept_intersection(const circle& m, const vec& mv,
                                                                      const triangle& t, const vec& tv,

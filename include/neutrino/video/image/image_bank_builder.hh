@@ -6,11 +6,13 @@
 
 /**
  * @file image_bank_builder.hh
- * @brief Building an @ref image_bank whose pictures share one format, palette and colour key.
+ * @brief Building an @ref neutrino::image_bank "image_bank" whose pictures share one format,
+ *        palette and colour key.
  *
- * For parsers of multi-picture files (sprite banks, tile sets, fonts). The bank builder holds
- * the palette and transparent index once and hands out @ref image_builder "image builders"
- * already set up with them, so the finished bank always qualifies for an indexed atlas.
+ * For parsers of multi-picture files (sprite banks, tile sets, fonts). The bank builder holds the
+ * palette and transparent index once and hands out @ref neutrino::image_builder "image_builder"
+ * "image builders" already set up with them, so the finished bank always qualifies for an indexed
+ * atlas.
  */
 
 #include <cstddef>

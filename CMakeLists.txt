@@ -162,6 +162,35 @@ add_subdirectory(games)
 add_subdirectory(demos)
 
 # ============================================================================
+# The API reference
+# ============================================================================
+# neutrino_api_docs: Doxygen's HTML reference of the public headers, from their comments, in
+# <build>/docs/api/html. The website links it at /api/, published beside the site.
+
+if(NEUTRINO_NEUTRINO_BUILD_DOCS)
+    find_package(Doxygen REQUIRED)
+    set(DOXYGEN_PROJECT_NAME "Neutrino")
+    set(DOXYGEN_PROJECT_NUMBER "${PROJECT_VERSION}")
+    set(DOXYGEN_PROJECT_BRIEF "A C++20 game engine built on SDL3")
+    set(DOXYGEN_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/docs/api")
+    set(DOXYGEN_FILE_PATTERNS "*.hh")
+    set(DOXYGEN_RECURSIVE YES)
+    set(DOXYGEN_EXTRACT_ALL YES)
+    set(DOXYGEN_STRIP_FROM_PATH "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set(DOXYGEN_STRIP_FROM_INC_PATH "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    set(DOXYGEN_EXCLUDE_PATTERNS "*/detail/*")
+    set(DOXYGEN_EXCLUDE_SYMBOLS "*::detail" "*::detail::*")
+    set(DOXYGEN_BUILTIN_STL_SUPPORT YES)
+    set(DOXYGEN_MACRO_EXPANSION YES)
+    set(DOXYGEN_EXPAND_ONLY_PREDEF YES)
+    set(DOXYGEN_PREDEFINED "NEUTRINO_EXPORT=" "NEUTRINO_NO_EXPORT=")
+    set(DOXYGEN_WARN_LOGFILE "${CMAKE_CURRENT_BINARY_DIR}/docs/api/warnings.log")
+    doxygen_add_docs(neutrino_api_docs
+        "${CMAKE_CURRENT_SOURCE_DIR}/include/neutrino"
+        COMMENT "The API reference, by Doxygen")
+endif()
+
+# ============================================================================
 # Summary
 # ============================================================================
 

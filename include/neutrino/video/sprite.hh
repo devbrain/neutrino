@@ -10,18 +10,19 @@
  *
  * # The sprite system
  *
- * A **sprite** (@ref sprite_id) is pictures of uploaded atlases and how long each is shown,
- * owned as an atlas is (`<neutrino/video/sprite/sprite.hh>`); a **sprite_instance** is a
- * sprite playing, a copyable value the game advances
+ * A **sprite** (@ref neutrino::sprite_id "sprite_id") is pictures of uploaded atlases and how long
+ * each is shown, owned as an atlas is (`<neutrino/video/sprite/sprite.hh>`); a **sprite_instance**
+ * is a sprite playing, a copyable value the game advances
  * (`<neutrino/video/sprite/sprite_instance.hh>`). Both are drawn by @c draw_sprite
- * (`<neutrino/video/sprite/draw_sprite.hh>`), which takes the position: the sprite system
- * stores none.
+ * (`<neutrino/video/sprite/draw_sprite.hh>`), which takes the position: the sprite system stores
+ * none.
  *
  * # Vocabulary
  *
  * - **image_atlas** -- an indexed list of pictures packed into CPU pages (`build_atlas`).
  * - **atlas_id** -- names an atlas; `atlas::create` consumes and uploads it under that id.
- * - **sprite** (@ref sprite_id) -- pictures and their durations, drawn at a frame index.
+ * - **sprite** (@ref neutrino::sprite_id "sprite_id") -- pictures and their durations, drawn at a
+ *   frame index.
  * - **sprite_instance** -- a sprite playing: its id and a playhead, drawn at its current
  *   frame.
  *

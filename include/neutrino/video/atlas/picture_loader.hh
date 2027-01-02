@@ -8,8 +8,9 @@
  * @file picture_loader.hh
  * @brief One image straight to a drawable picture: decode, pack into a one-picture atlas, upload.
  *
- * The atlas counterpart of @ref image_loader.hh: load_image() gives CPU pixels, load_picture()
- * gives an @ref atlas holding one picture, ready for draw_picture().
+ * The atlas counterpart of @ref image_loader.hh "image_loader.hh": load_image() gives CPU pixels,
+ * load_picture() gives an @ref neutrino::atlas "atlas" holding one picture, ready for
+ * draw_picture().
  */
 
 #include <cstdint>

@@ -6,7 +6,8 @@
 
 /**
  * @file image.hh
- * @brief The engine's CPU-side image vocabulary: @ref image and @ref pixel_format.
+ * @brief The engine's CPU-side image vocabulary: @ref neutrino::image "image" and
+ *        @ref neutrino::pixel_format "pixel_format".
  *
  * Engine-owned NAMES for sdlpp's surface types: aliases, so an image passes to
  * sdlpp unchanged. An image is decoded pixels in system memory -- what image_loader.hh returns and

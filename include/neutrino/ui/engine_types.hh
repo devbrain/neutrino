@@ -49,6 +49,8 @@
 #include <neutrino/video/text/font.hh>
 #include <neutrino/video/text/text_layout.hh>
 
+/// @cond
+// lib_nuklearpp's traits, not the engine's API: the reference leaves them out.
 namespace nkx {
     // World and window space are no UI coordinates.
     template<>
@@ -60,6 +62,7 @@ namespace nkx {
     template<>
     inline constexpr bool disable_geometry<neutrino::window_pos> = true;
 }
+/// @endcond
 
 namespace neutrino {
     /**

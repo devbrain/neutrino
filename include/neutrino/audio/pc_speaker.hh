@@ -57,6 +57,7 @@ namespace neutrino {
 
         /// @brief Parse an MML (Music Macro Language) string and append the
         /// resulting tones and rests to the queue.
+        /// @param mml the MML string.
         /// @param strict when true, any syntax error aborts parsing and the call
         /// fails; when false (default), the parser is lenient and skips over
         /// malformed tokens.

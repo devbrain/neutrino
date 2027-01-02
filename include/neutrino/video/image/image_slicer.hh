@@ -6,7 +6,7 @@
 
 /**
  * @file image_slicer.hh
- * @brief Cutting a sheet image into the pictures of an @ref image_bank.
+ * @brief Cutting a sheet image into the pictures of an @ref neutrino::image_bank "image_bank".
  *
  * For sprite sheets and tile sets drawn as one image: the bank is what build_atlas() takes, as
  * a decoder of a multi-picture file gives.

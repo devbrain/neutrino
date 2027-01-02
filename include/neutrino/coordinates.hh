@@ -20,12 +20,13 @@
  *   world_pos      + world_pos     = does not compile // adding two places is meaningless
  *
  * The bug class this exists to make unwritable is the one that actually cost us: KE held a
- * *position* target but the physics API only spoke *velocity*, so it fabricated
- * `(target - current)/dt` -- which exploded into a wall-pinning freeze when the target was
- * unreachable. With these types that mismatch is a compile error at the call, not a runtime
- * mystery. The second class is space confusion at the input edge: @ref render_pos and
- * @ref window_pos are separate types, so handing raw window pixels to something expecting
- * presentation-space coordinates cannot silently succeed under HiDPI or letterboxing.
+ * *position* target but the physics API only spoke *velocity*, so it fabricated `(target -
+ * current)/dt` -- which exploded into a wall-pinning freeze when the target was unreachable. With
+ * these types that mismatch is a compile error at the call, not a runtime mystery. The second class
+ * is space confusion at the input edge: @ref neutrino::render_pos "render_pos" and
+ * @ref neutrino::window_pos "window_pos" are separate types, so handing raw window pixels to
+ * something expecting presentation-space coordinates cannot silently succeed under HiDPI or
+ * letterboxing.
  *
  * @note These are DISTINCT types, deliberately not aliases. `using world_pos = vec;` would compile
  *       everywhere and catch nothing -- the whole value is in the conversions being rejected.

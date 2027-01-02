@@ -279,7 +279,7 @@ namespace neutrino::physics {
      *        broadphase behind @ref world.
      *
      * Divides its physical bounds into @c W x @c H equal cells, each holding at most one payload
-     * @c T. Maps world coordinates to cells, stores them sparsely (see @ref detail::grid_storage),
+     * @c T. Maps world coordinates to cells, stores them sparsely (see @c detail::grid_storage),
      * and offers AABB (@ref query), swept (@ref swept), and ray (@ref raycast) traversals plus the
      * owner-facing stable cell handle API (@ref to_cell / @ref at / @ref cell_generation) and the
      * generic @ref compile_runs rectangle-merge pass.
@@ -360,7 +360,8 @@ namespace neutrino::physics {
                 m_grid.clear(physical_to_grid(v));
             }
 
-            /// @brief Empty every cell (generations stay monotonic; see @ref detail::grid_storage::reset).
+            /// @brief Empty every cell (generations stay monotonic; see
+            ///        @c detail::grid_storage::reset).
             void reset() {
                 m_grid.reset();
             }
@@ -546,7 +547,8 @@ namespace neutrino::physics {
              * the whole path (cell-level anti-tunnelling for per-frame moves). Pure broadphase -- the
              * world narrow-phases (swept) each cell and keeps the earliest TOI.
              *
-             * @tparam Fn Same callback contract as @ref query: @c (const T&, const aabb&), void-or-bool.
+             * @tparam Fn Same callback contract as @ref neutrino::physics::grid::query "query":
+             *         @c (const T&, const aabb&), void-or-bool.
              * @param start_bound The shape's enclosing AABB at the start (a circle sweeps via its box).
              * @param delta       The frame displacement.
              * @param callback    Per-cell sink.

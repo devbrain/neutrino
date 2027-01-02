@@ -6,8 +6,9 @@
 
 /**
  * @file atlas.hh
- * @brief @ref atlas: a CPU atlas uploaded to the GPU, owned as a @ref font or a @ref texture is,
- *        and the queries on its pictures.
+ * @brief @ref neutrino::atlas "atlas": a CPU atlas uploaded to the GPU, owned as a
+ *        @ref neutrino::font "font" or a @ref neutrino::texture "texture" is, and the queries on
+ *        its pictures.
  */
 
 #include <cstddef>
@@ -66,11 +67,11 @@ namespace neutrino {
      * draw_picture(point{10, 10}, sheet.address(3));
      * @endcode
      *
-     * A picture is named by its @ref atlas_address: address() gives one, as
-     * @ref image_atlas::address did before the upload, and an address taken then is the same
-     * one. It is good while the atlas is. Drawing or querying a picture of an atlas that went
-     * fails ENFORCE, as a font_id of a font that went does; so does drawing from a sprite sheet
-     * made over it, which must therefore go first.
+     * A picture is named by its @ref neutrino::atlas_address "atlas_address": address() gives one,
+     * as @ref image_atlas::address did before the upload, and an address taken then is the same
+     * one. It is good while the atlas is. Drawing or querying a picture of an atlas that went fails
+     * ENFORCE, as a font_id of a font that went does; so does drawing from a sprite sheet made over
+     * it, which must therefore go first.
      *
      * An atlas about to go gives neither its id nor an address:
      * `load_picture(file).address(0)` does not compile, as the atlas would be gone at the end

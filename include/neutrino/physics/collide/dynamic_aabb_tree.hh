@@ -22,7 +22,7 @@
  * @note Reported hits are broadphase CANDIDATES against each leaf's STORED box (which may be a
  *       fat-AABB margin larger than the true bounds); the caller narrow-phases against real
  *       geometry. The tree stores boxes verbatim -- any margin policy is applied by the caller
- *       (see @ref neutrino::physics::world::fatten).
+ *       (see @c world::fatten).
  * @see aabb_tree_node.hh for the node/handle types, aabb_tree_storage.hh for the node arena.
  */
 

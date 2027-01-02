@@ -77,7 +77,7 @@ namespace neutrino::simplex {
             /// The palette: @p pal's colours are entries 0 up, and the entries past its end are
             /// black. Default: the standard VGA palette (vga_palette()). On a true colour screen
             /// it gives the colours of the numbers. Throws std::invalid_argument for a palette
-            /// that is invalid or has more than 256 colours.
+            /// that is invalid, empty or has more than 256 colours.
             void set_palette(const palette& pal);
             /// A true colour (RGBA) screen in place of the 256-colour one. Default: off.
             void set_true_color(bool on = true);
@@ -90,8 +90,9 @@ namespace neutrino::simplex {
 
             /// The drawing calls, the palette and the pixel modes serve from on_create() on,
             /// until on_destroy() returns; ENFORCE outside that. Drawing is clipped to the
-            /// screen. A rectangle spans its two corners, as the engine's draw_rect does; float
-            /// positions round to the nearest pixel; a shape's fill covers its outline.
+            /// screen. A rectangle given by two corners, in either order, runs from the smaller up
+            /// to the larger, the larger's own column and row left out, as the engine's draw_rect
+            /// does; float positions round to the nearest pixel; a shape's fill covers its outline.
             /// fill_polygon() is the painter's continuous fill instead: its corners are
             /// positions, not pixels, and its outline is not part of it.
 

@@ -18,13 +18,12 @@
  * have their own headers (draw_texture.hh, draw_picture.hh, sprite/draw_sprite.hh) under the
  * same contract.
  *
- * Drawing is fire-and-forget: draw and set functions return @c void. Mistakes in
- * the arguments (a non-finite or non-positive scale, a non-finite rotation)
- * throw. A failure inside SDL itself (a lost renderer, out of memory while
- * queuing) can't be handled per call, so it is logged -- rate-limited per call
- * site -- and counted in @ref draw_failure_count(). Getters return the value
- * directly. Per-function briefs below
- * do not restate this and instead describe *what* is drawn and what the
+ * Drawing is fire-and-forget: draw and set functions return @c void. Mistakes in the arguments (a
+ * non-finite or non-positive scale, a non-finite rotation) throw. A failure inside SDL itself (a
+ * lost renderer, out of memory while queuing) can't be handled per call, so it is logged --
+ * rate-limited per call site -- and counted in
+ * @ref neutrino::draw_failure_count() "draw_failure_count()". Getters return the value directly.
+ * Per-function briefs below do not restate this and instead describe *what* is drawn and what the
  * parameters mean.
  *
  * Every draw call reads the current scene's painter state (painter_state.hh) and sets
@@ -63,10 +62,13 @@ namespace neutrino {
     /// @brief Draw line segment @p l (its endpoints) in colour @p c.
     NEUTRINO_EXPORT void draw_line(const line& l, const color& c);
 
-    /// @brief Draw a rectangle outline spanning the two corners (@p x1,@p y1) and
-    ///        (@p x2,@p y2) (order-independent), in the current draw colour.
+    /// @brief Draw the outline of the rectangle between the corners (@p x1,@p y1) and
+    ///        (@p x2,@p y2), in either order, in the current draw colour. Its columns run from
+    ///        the smaller x up to the larger and its rows from the smaller y up to the larger, the
+    ///        larger's own left out, as a rect's are; equal corners draw nothing.
     NEUTRINO_EXPORT void draw_rect(int x1, int y1, int x2, int y2);
-    /// @brief Draw a rectangle outline between corners (@p x1,@p y1) and (@p x2,@p y2) in colour @p c.
+    /// @brief Draw the outline of the rectangle between corners (@p x1,@p y1) and (@p x2,@p y2), as
+    ///        draw_rect(int, int, int, int) does, in colour @p c.
     NEUTRINO_EXPORT void draw_rect(int x1, int y1, int x2, int y2, const color& c);
     /// @brief Draw the outline of rectangle @p r (x, y, w, h) in the current draw colour: the
     ///        border of the pixels draw_rect_fill() fills, each pixel once; nothing when that
@@ -75,10 +77,12 @@ namespace neutrino {
     /// @brief Draw the outline of rectangle @p r (x, y, w, h) in colour @p c.
     NEUTRINO_EXPORT void draw_rect(const rect& r, const color& c);
 
-    /// @brief Draw a filled rectangle spanning the two corners (@p x1,@p y1) and
-    ///        (@p x2,@p y2) (order-independent), in the current draw colour.
+    /// @brief Fill the rectangle between the corners (@p x1,@p y1) and (@p x2,@p y2), in either
+    ///        order, in the current draw colour: the pixels draw_rect(int, int, int, int) outlines
+    ///        and those inside it; equal corners fill nothing.
     NEUTRINO_EXPORT void draw_rect_fill(int x1, int y1, int x2, int y2);
-    /// @brief Draw a filled rectangle between corners (@p x1,@p y1) and (@p x2,@p y2) in colour @p c.
+    /// @brief Fill the rectangle between corners (@p x1,@p y1) and (@p x2,@p y2), as
+    ///        draw_rect_fill(int, int, int, int) does, in colour @p c.
     NEUTRINO_EXPORT void draw_rect_fill(int x1, int y1, int x2, int y2, const color& c);
     /// @brief Draw filled rectangle @p r (x, y, w, h) in the current draw colour.
     NEUTRINO_EXPORT void draw_rect_fill(const rect& r);

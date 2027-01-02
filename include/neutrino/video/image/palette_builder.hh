@@ -4,8 +4,8 @@
 #pragma once
 /**
  * @file palette_builder.hh
- * @brief Builds a @ref palette entry by entry: single colours, gradients, other palettes,
- *        raw bytes.
+ * @brief Builds a @ref neutrino::palette "palette" entry by entry: single colours, gradients, other
+ *        palettes, raw bytes.
  */
 #include <cstddef>
 #include <cstdint>
@@ -35,7 +35,7 @@ namespace neutrino {
      * @code{.cpp}
      * palette_builder b(256);
      * b.ramp(0, 63, {0, 0, 0}, {255, 0, 0});        // black to red across entries 0..63
- * b.ramp({{80, {0, 0, 64}}, {100, {0, 200, 255}}, {127, {255, 255, 255}}});  // through 3 stops
+     * b.ramp({{80, {0, 0, 64}}, {100, {0, 200, 255}}, {127, {255, 255, 255}}});  // through 3 stops
      * b.place(64, ega_palette());                   // the 16 EGA colours at 64..79
      * b.load(128, bytes, palette_encoding::vga6);   // raw triples from entry 128 on
      * palette pal = std::move(b).build();

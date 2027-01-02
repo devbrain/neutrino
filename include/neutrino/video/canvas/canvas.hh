@@ -134,8 +134,10 @@ namespace neutrino {
      * calls and get_index() exist only on an indexed canvas.
      *
      * The members draw at any time, clipped to the canvas, under its pixel modes (as
-     * olcPixelGameEngine's). A rectangle spans its two corners, as the engine's draw_rect
-     * does; float positions round to the nearest pixel; a shape's fill covers its outline.
+     * olcPixelGameEngine's). A rectangle given by two corners, in either order, runs from the
+     * smaller up to the larger, the larger's own column and row left out, as the engine's
+     * draw_rect does; float positions round to the nearest pixel; a shape's fill covers its
+     * outline.
      * fill_polygon() is the painter's continuous fill instead: its corners are positions, not
      * pixels, and its outline is not part of it.
      * The painter's own calls draw on it too, inside WITH_TARGET(canvas) (bind()).

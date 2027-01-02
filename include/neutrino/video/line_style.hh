@@ -7,7 +7,7 @@
 #include <cstdint>
 
 namespace neutrino {
-    /// @brief The pattern a line is drawn with (see @ref line_style).
+    /// @brief The pattern a line is drawn with (see @ref neutrino::line_style "line_style").
     enum class line_pattern : std::uint8_t {
         solid,  ///< One unbroken line.
         dashed, ///< Dashes of line_style::dash pixels separated by line_style::gap pixels.

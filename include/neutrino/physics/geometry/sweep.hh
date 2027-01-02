@@ -8,19 +8,20 @@
  * Two complementary families of queries live here, distinguished by their return type and units:
  *
  *   - @ref neutrino::physics::intersect_param -- the geometric primitive. It intersects the
- *     infinite line (or finite segment) carrying a swept path against a static shape (AABB,
- *     circle, segment) and returns a @ref neutrino::physics::line_hit: entry/exit parameters
- *     measured ALONG THE SEGMENT (typically in [0,1], but possibly outside it -- a negative
- *     entry means the path starts already inside) plus the outward contact normals at those
- *     two points. These are the per-shape-pair building blocks the swept queries dispatch to.
+ *     infinite line (or finite segment) carrying a swept path against a static shape (AABB, circle,
+ *     segment) and returns a @ref neutrino::physics::line_hit "line_hit": entry/exit parameters
+ *     measured ALONG THE SEGMENT (typically in [0,1], but possibly outside it -- a negative entry
+ *     means the path starts already inside) plus the outward contact normals at those two points.
+ *     These are the per-shape-pair building blocks the swept queries dispatch to.
  *
  *   - @ref neutrino::physics::swept_intersection -- the CCD entry points. Each takes two moving
- *     shapes with their velocities and a time window, reduces the pair to a single moving point
- *     vs. a static Minkowski-sum shape (in the RELATIVE frame, only @c avel-bvel matters), runs
- *     the relevant @ref intersect_param primitive(s), and returns a @ref neutrino::physics::swept_hit:
- *     entry/exit times within [0, @c time] carrying the SAME unit as @c time (seconds if @c time is
- *     in seconds; a [0,1] time-of-impact when the caller passes a normalized window of 1.0, as the
- *     collision world does), plus entry/exit normals.
+ *     shapes with their velocities and a time window, reduces the pair to a single moving point vs.
+ *     a static Minkowski-sum shape (in the RELATIVE frame, only @c avel-bvel matters), runs the
+ *     relevant @ref neutrino::physics::intersect_param "intersect_param" primitive(s), and returns
+ *     a @ref neutrino::physics::swept_hit "swept_hit": entry/exit times within [0, @c time]
+ *     carrying the SAME unit as @c time (seconds if @c time is in seconds; a [0,1] time-of-impact
+ *     when the caller passes a normalized window of 1.0, as the collision world does), plus
+ *     entry/exit normals.
  *
  * The bridge between the two is @ref neutrino::physics::to_swept_hit, which clamps the raw
  * line-parameter interval to a finite [0,1] and scales it by @c time.
@@ -39,9 +40,10 @@
  * Because each Minkowski sum is convex, the swept point's crossing is a single interval whose
  * entry comes from the earliest-entering sub-shape and exit from the latest-exiting one.
  *
- * @note @ref intersect_param returns line PARAMETERS along the query segment (which may fall
- *       outside [0,1]); @ref swept_intersection returns TIMES clamped to [0, @c time], expressed in
- *       @c time's own unit. Do not confuse the two.
+ * @note @ref neutrino::physics::intersect_param "intersect_param" returns line PARAMETERS along the
+ *       query segment (which may fall outside [0,1]);
+ *       @ref neutrino::physics::swept_intersection "swept_intersection" returns TIMES clamped to
+ *       [0, @c time], expressed in @c time's own unit. Do not confuse the two.
  */
 
 // =============================================================================
@@ -93,6 +95,9 @@ namespace neutrino::physics {
      * boundary: it re-grazes at toi 0 every frame and advances by delta*0 = 0. A circle bullet
      * bounced off a wall does exactly this. Filtering it lets the mover separate.
      *
+     * @param entry_src As @ref to_swept_hit's.
+     * @param exit_src  As @ref to_swept_hit's.
+     * @param time      As @ref to_swept_hit's.
      * @param sweep_len_sq The SQUARED world-space length of the sweep (|to - from|^2). Using an
      *        ABSOLUTE exit distance rather than a fraction of travel is essential: a thin obstacle
      *        a mover PASSES THROUGH has an exit that is a small *fraction* of a long sweep but a

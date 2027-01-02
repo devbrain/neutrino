@@ -5,8 +5,9 @@
 /// request to the SDL event queue (applied on the next event pump), which makes them safe to
 /// call from within scene callbacks and from any point in the frame.
 ///
-/// push_scene, pop_scene and replace_scene also take a @ref transition: the window's last
-/// frame drawn over the new scene until it ends, while the new scene is held (transition.hh).
+/// push_scene, pop_scene and replace_scene also take a @ref neutrino::transition "transition": the
+/// window's last frame drawn over the new scene until it ends, while the new scene is held
+/// (transition.hh).
 
 #pragma once
 

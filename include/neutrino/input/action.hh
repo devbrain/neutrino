@@ -9,12 +9,13 @@
  * @brief Actions: what the game asks for ("left", "fire"), bound to alternative inputs that
  *        can be rebound, saved and loaded (action_bindings.hh).
  *
- * An @ref action is checked against the frame's input_snapshot. A @ref global_action fires
- * on its own, before the scenes see the input. Both are RAII handles to a record in the
- * application's actions table: the record lives exactly as long as its object, which may be
- * a scene member, an application member, or anything else. Records made while no application
- * runs wait in a pending table and join the application at on_ready(); at on_quit() those
- * still alive go back, so an action outlives an application and serves the next one.
+ * An @ref neutrino::action "action" is checked against the frame's input_snapshot. A
+ * @ref neutrino::global_action "global_action" fires on its own, before the scenes see the input.
+ * Both are RAII handles to a record in the application's actions table: the record lives exactly as
+ * long as its object, which may be a scene member, an application member, or anything else. Records
+ * made while no application runs wait in a pending table and join the application at on_ready(); at
+ * on_quit() those still alive go back, so an action outlives an application and serves the next
+ * one.
  *
  * Registering and removing are thread-safe (scenes may be built on a loading thread);
  * checking and firing happen on the main thread.

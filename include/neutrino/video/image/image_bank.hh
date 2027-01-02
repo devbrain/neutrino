@@ -6,11 +6,12 @@
 
 /**
  * @file image_bank.hh
- * @brief @ref image_bank: many numbered pictures, the input to atlas building.
+ * @brief @ref neutrino::image_bank "image_bank": many numbered pictures, the input to atlas
+ *        building.
  *
- * A bank is plain data next to @ref image and @ref image_builder: it depends on neither
- * loading nor atlases, so a file parser, a tileset cropping its tiles, or a procedural
- * generator can all fill one.
+ * A bank is plain data next to @ref neutrino::image "image" and
+ * @ref neutrino::image_builder "image_builder": it depends on neither loading nor atlases, so a
+ * file parser, a tileset cropping its tiles, or a procedural generator can all fill one.
  */
 
 #include <cstdint>

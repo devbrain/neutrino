@@ -11,19 +11,20 @@
  * Loading returns a value, not an @c expected: every function here turns a decode
  * failure into a thrown exception, so callers get a ready @c image or an error propagates.
  *
- * There is one pixel type, @ref image; what differs is how a file is read and whether it
- * holds one picture or many:
- *  - **One picture in a known format** (PNG, GIF, PCX, ...): @ref load_image. The format is
- *    sniffed by the registered decoders.
- *  - **One picture in a custom format**: implement an @ref image_decoder and either
- *    register it (@ref register_image_decoder, then @ref load_image finds it) or call it
- *    explicitly with @ref decode_image -- the way to go for headerless formats or ones that
- *    need context, such as an external palette. A game's own parser can also simply build
- *    the @ref image with @ref image_builder.
- *  - **Many numbered pictures in one file** (sprite banks, animation frames, tile sets): the
- *    file's parser returns an @ref image_bank, one @ref image per picture plus the file's
- *    own number for it. Packing those pictures into atlas pages is the atlas builder's job,
- *    not the parser's.
+ * There is one pixel type, @ref neutrino::image "image"; what differs is how a file is read and
+ * whether it holds one picture or many:
+ *  - **One picture in a known format** (PNG, GIF, PCX, ...):
+ *    @ref neutrino::load_image "load_image". The format is sniffed by the registered decoders.
+ *  - **One picture in a custom format**: implement an @ref neutrino::image_decoder "image_decoder"
+ *    and either register it (@ref neutrino::register_image_decoder "register_image_decoder", then
+ *    @ref neutrino::load_image "load_image" finds it) or call it explicitly with
+ *    @ref neutrino::decode_image "decode_image" -- the way to go for headerless formats or ones
+ *    that need context, such as an external palette. A game's own parser can also simply build the
+ *    @ref neutrino::image "image" with @ref neutrino::image_builder "image_builder".
+ *  - **Many numbered pictures in one file** (sprite banks, animation frames, tile sets): the file's
+ *    parser returns an @ref neutrino::image_bank "image_bank", one @ref neutrino::image "image" per
+ *    picture plus the file's own number for it. Packing those pictures into atlas pages is the
+ *    atlas builder's job, not the parser's.
  */
 
 #include <cstdint>

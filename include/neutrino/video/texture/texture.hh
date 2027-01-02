@@ -8,11 +8,13 @@
  * @file texture.hh
  * @brief The engine's GPU texture: one type, three ways for pixels to get in.
  *
- * A @ref texture lives on the GPU and is drawn with draw_texture() / draw_texture_quad()
- * (painter/draw_texture.hh), which give it the same contract as every other draw: float render space, the
- * pixel_snap policy, and draw-failure counting. Its @ref texture_access decides how pixels get in:
+ * A @ref neutrino::texture "texture" lives on the GPU and is drawn with draw_texture() /
+ * draw_texture_quad() (painter/draw_texture.hh), which give it the same contract as every other
+ * draw: float render space, the pixel_snap policy, and draw-failure counting. Its
+ * @ref neutrino::texture_access "texture_access" decides how pixels get in:
  *
- *   - @c fixed     -- uploaded once from an @ref image (backdrops, wallpapers, atlases).
+ *   - @c fixed -- uploaded once from an @ref neutrino::image "image" (backdrops, wallpapers,
+ *     atlases).
  *   - @c streaming -- rewritten by the CPU each frame through update() / lock() (pictures drawn on the CPU).
  *   - @c target    -- drawn into by the GPU: neutrino draws land in it inside compose() / bind().
  *
@@ -23,14 +25,15 @@
  * SDL keeps viewport, scale and logical presentation per render target, and a texture starts
  * without a presentation. Bindings nest -- each restores the target that was current before it.
  *
- * A texture keeps no blend of its own: every draw takes the painter's.
- * What it does keep is its @ref alpha_mode, what its pixels hold, from which a draw picks the
- * form of that blend: @c target textures are premultiplied, the others straight.
+ * A texture keeps no blend of its own: every draw takes the painter's. What it does keep is its
+ * @ref neutrino::alpha_mode "alpha_mode", what its pixels hold, from which a draw picks the form of
+ * that blend: @c target textures are premultiplied, the others straight.
  *
- * After a render reset the engine makes every texture again in place,
- * so a texture object stays valid, and refills it from what its owner gave: a @c fixed
- * texture from the producer given to from_image(), a @c target or @c streaming texture by its
- * restorer (on_lost()). See @ref texture_loss_policy for what happens to one that has neither.
+ * After a render reset the engine makes every texture again in place, so a texture object stays
+ * valid, and refills it from what its owner gave: a @c fixed texture from the producer given to
+ * from_image(), a @c target or @c streaming texture by its restorer (on_lost()). See
+ * @ref neutrino::texture_loss_policy "texture_loss_policy" for what happens to one that has
+ * neither.
  */
 
 #include <cstddef>
@@ -51,7 +54,7 @@
 #include <sdlpp/video/texture.hh>
 
 namespace neutrino {
-    /// @brief How a texture's pixels get in. See @ref texture.
+    /// @brief How a texture's pixels get in. See @ref neutrino::texture "texture".
     enum class texture_access : std::uint8_t {
         fixed,     ///< Uploaded once (from_image()); immutable afterwards.
         streaming, ///< Rewritten by the CPU (update() / lock()).

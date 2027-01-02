@@ -6,8 +6,8 @@
 
 /**
  * @file durations.hh
- * @brief The engine's two time types: @ref sim_duration, the simulation's, and
- *        @ref frame_duration, the wall clock's per frame.
+ * @brief The engine's two time types: @ref neutrino::sim_duration "sim_duration", the simulation's,
+ *        and @ref neutrino::frame_duration "frame_duration", the wall clock's per frame.
  */
 
 #include <chrono>
