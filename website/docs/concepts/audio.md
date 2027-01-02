@@ -103,7 +103,7 @@ effect played again while it sounds overlaps itself; the channels stay with the 
 plays. `volume` is a factor, 1 for the sound's own level; `play` does not clamp it, so keep it in
 0 to 1. An effect plays once: it has no loop. `stop(fade_time)` stops every channel,
 `is_playing()` says whether any of them sounds, and `on_finished(callback)` is called once for
-each channel that ends.
+each channel that plays to its end; a stop calls nothing.
 
 ```cpp
 class level_scene : public neutrino::base_scene {
@@ -144,9 +144,10 @@ From a path the track is read from the file as it plays; from a stream the bytes
 during the call, and the track plays from memory.
 
 `on_music_finished(callback)` is called when a track that does not loop reaches its end, and
-`on_music_looped(callback)` each time a looping one starts over. `stop_music()` and a track that
-replaces another call neither. A callback replaces the one set before, and `{}` clears it. A
-playlist plays the next track when one ends:
+`on_music_looped(callback)` each time a looping one starts over. `stop_music()`,
+`pause_music()` and a track that replaces another call neither, with a fade or without one. A
+callback replaces the one set before, and `{}` clears it. A playlist plays the next track when
+one ends:
 
 ```cpp
 using namespace std::chrono_literals;
@@ -183,10 +184,12 @@ true unless given), `pause`, `resume` and `stop`, each with a fade time, `rewind
 `set_volume(v)` (clamped to 0 to 1), `is_playing()`, `is_paused()`, and `on_finished` and
 `on_looped`, which are called as the slot's are.
 
-`play()` on a stream that plays does nothing. `stop()` goes back to the start, so the next `play()`
-begins again; `pause()` keeps the place, and `resume()`, not `play()`, continues from it. A track
-that played to its end stays there: `rewind()` it before the next `play()`, or that `play()` is
-silent and calls `on_finished` at once.
+`play()` on a stream that plays does nothing. A stream that fades out to a stop or a pause plays
+until the fade ends, so `play()` leaves that fade alone, and `resume()` takes the stream back from
+it. `stop()` goes back to the start, and so does a track that played to its end: the next `play()`
+begins again. `pause()` keeps the place, and `resume()` or `play()` continues from it. A paused
+track that is stopped stops at once, whatever the fade. As in the slot, `on_finished` means the
+track played to its end: `stop()` and `pause()` call nothing, with a fade or without one.
 
 ```cpp
 using namespace std::chrono_literals;
@@ -202,26 +205,16 @@ void forest_scene::storm_over() {
 }
 ```
 
-:::caution[A fade-out calls the finish callbacks]
-
-A `stop()` or a `pause()` given a fade time calls the owner's `on_finished` when the fade ends, as
-a sound that ends by itself does, and `pause_music()` given one calls `on_music_finished`. Only a
-stop or a pause without a fade, `stop_music()` and a replaced track call nothing. Where such a
-callback is set, pause and stop without a fade, or clear the callback first: a pause menu that
-paused the jukebox's music with a fade would make it play its next track. An effect's `stop()`
-given a fade time does the same, once for each of its channels.
-
-:::
-
 ## Volume
 
 Every sound plays at **master × group × its own**. The master volume is the device's gain and
 reaches everything. The groups are the effects and the music: `set_sfx_volume` reaches every
-effect at once, and `set_music_volume` the slot and every `music_stream`. A sound's own factor is
-its `play()` volume, or its stream's `set_volume`. The setters clamp to 0 to 1, and
-`get_master_volume`, `get_sfx_volume` and `get_music_volume` give the values kept. The three are the
-sliders of a settings menu; a game applies the player's choice in `ready()`, where [the player's
-files](./player-files.md) can be read:
+effect and PC speaker at once, and `set_music_volume` the slot and every `music_stream`. A sound's
+own factor is its `play()` volume, or its stream's `set_volume`; the PC speaker has none, and plays
+at the effects volume. The setters clamp to 0 to 1, and `get_master_volume`, `get_sfx_volume` and
+`get_music_volume` give the values kept. The three are the sliders of a settings menu; a game
+applies the player's choice in `ready()`, where [the player's files](./player-files.md) can be
+read:
 
 ```cpp
 void my_game::ready() {
@@ -231,9 +224,6 @@ void my_game::ready() {
     neutrino::set_sfx_volume(v.effects);
 }
 ```
-
-The PC speaker plays at the effects volume as it is when its `play()` is called; a later change
-reaches it at its next `play()`.
 
 ## The PC speaker
 
@@ -256,12 +246,9 @@ game fed the real one: Turbo C's `sound(440); delay(200); nosound();` is
 `speaker.sound(440.0f, 200ms);`, queued without waiting.
 
 `queue_size()` counts the tones and silences not yet started, and `is_queue_empty()` says whether
-there are none. `clear_queue()` drops them, and the tone that sounds plays out. `stop()` cuts the
-tone that sounds and keeps the queue for the next `play()`; to silence the speaker at once and
-forget the rest, call both.
-
-`pause()` silences the speaker for good: the speaker has no `resume()`, and neither `play()` nor
-`stop()` undoes a pause. To hush it for a while, `stop()` it and `play()` it again.
+there are none. `clear_queue()` drops them, and the tone that sounds plays out. `stop()` silences
+the speaker at once: it cuts the tone that sounds and drops the queue. `pause()` silences it for a
+while: the queue and the place in the tone are kept, and `play()` continues from them.
 
 ### Tunes in MML
 
@@ -283,8 +270,8 @@ octave 4, with quarter notes, at tempo 120.
 A character that is no command is skipped; `play_mml(text, true)`, the strict form, fails on it
 instead, though both skip an `M` followed by no mode above. An octave, tempo or volume out of its
 range is clamped to it; an `L` outside 1 to 64 becomes `L4`. `play_mml` returns false when it cannot read
-the tune, and the queue is then empty. It starts a stopped speaker without taking the effects
-volume, so a game starts the speaker with `play()` first:
+the tune, and the queue is then empty. It starts the speaker at the effects volume, as `play()`
+does:
 
 ```cpp
 using namespace std::chrono_literals;
@@ -293,14 +280,12 @@ class title_scene : public neutrino::base_scene {
   public:
     void on_enter() override {
         m_speaker = neutrino::create_pc_speaker();
-        m_speaker.play();                              // on from here, silent while nothing is queued
-        m_speaker.play_mml("T160 O4 L8 C E G >C4 <G4 C2");
+        m_speaker.play_mml("T160 O4 L8 C E G >C4 <G4 C2");   // starts the speaker
     }
 
     void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {
         if (in.pressed(neutrino::key::space)) {
-            m_speaker.stop();                          // cut the tune off
-            m_speaker.clear_queue();                   // and drop the rest of it
+            m_speaker.stop();                          // cut the tune off, and drop the rest of it
             for (float hz = 200.0f; hz < 2000.0f; hz *= 1.2f) {
                 m_speaker.sound(hz, 15ms);             // a rising sweep
             }
@@ -398,7 +383,7 @@ class pause_scene : public neutrino::base_scene {
   public:
     neutrino::scene_flags flags() const override { return neutrino::scene_flags::pauses_below; }
 
-    void on_enter() override { neutrino::pause_music(); }      // at once: a faded pause calls on_music_finished
+    void on_enter() override { neutrino::pause_music(300ms); }
     void on_exit() override { neutrino::resume_music(300ms); }
 
     void fixed_update(neutrino::sim_duration, const neutrino::input_snapshot& in) override {

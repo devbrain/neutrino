@@ -22,15 +22,24 @@ Every finding below is fixed, except those about the tile-world framework (`worl
   one card each of the `neutrino_howto` launcher, and every code block on those pages is an
   excerpt of them. Their pictures are taken by the tests in test/tutorials/howto; §6's first
   two points are void.
-- **Engine defects.** Fixing the pages brought two to light, both fixed with tests:
+- **Engine defects.** Fixing the pages brought these to light, all fixed with tests:
   - a sensor reported `IGNORE` colliders;
   - an audio callback that created or destroyed sound owners, or replaced a callback, broke
-    the callback dispatch.
+    the callback dispatch;
+  - in musac (9f5f1c3): a fade-out that ended a stop or a pause called the finish callbacks;
+    `play()` left a paused stream paused, so a paused PC speaker stayed silent for good; and
+    `play()` on a track that had played to its end sounded nothing and finished at once;
+  - the PC speaker's `stop()` kept the queue its header says it drops, `play_mml` started the
+    speaker without the effects volume, and a change of that volume reached a speaker only at
+    its next `play()`.
 - **Header comments.** They were corrected where the pages found them wrong: rectangles given
   by two corners, the Simplex palette, the UI's input.
 - **API reference.** `NEUTRINO_NEUTRINO_BUILD_DOCS` builds it (`neutrino_api_docs`), with no
   warnings outside the tile world.
 - **Other §2 findings.** Those about the site frame and the build page are fixed as well.
+- **§6's last point.** Part 13's quote of brix's `draw_laser()` was checked against brix's
+  source (ares/brix, `src/brix/game/view/view.cc`): it is the horizontal case, shortened, and
+  `pulse()` is `beam_func` with the pulse's place from 0 to 1 in place of `seq`.
 
 ## 1. What most findings come from
 

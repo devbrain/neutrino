@@ -111,7 +111,7 @@ void draw_beam(const laser& l, float t) {
 }
 ```
 
-`pulse()` is brix's `beam_func`. Width 5 covers the same five rows. Each colour given twice holds over its own row, as the diagram above shows. On a GPU renderer the line matches brix's five lines pixel for pixel; [the engine side](#the-engine-side) says why the software renderer differs.
+`pulse()` is brix's `beam_func`, with the pulse's place `t`, 0 to 1, in place of brix's `seq`, 0 to 100. Width 5 covers the same five rows. Each colour given twice holds over its own row, as the diagram above shows. On a GPU renderer the line matches brix's five lines pixel for pixel; [the engine side](#the-engine-side) says why the software renderer differs.
 
 The line is also one draw, where brix made five. The `width_gradient` runs from the line's left edge to its right as you walk from its first point to its last. This profile is symmetric, so direction does not matter here.
 
